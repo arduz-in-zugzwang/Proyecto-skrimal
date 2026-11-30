@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>SKRIMAL – Importar notas</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marca">
+      <img src="../icons/icono-32.png" alt="" width="24" height="24">
+      <span>SKRIMAL</span>
+    </div>
+    <span class="etiqueta">Importador de notas</span>
+  </header>
+
+  <div id="usuario" class="usuario" hidden>
+    <div>
+      <p class="usuario-nombre" id="usuario-nombre"></p>
+      <p class="usuario-codigo" id="usuario-codigo"></p>
+    </div>
+    <button type="button" class="enlace" id="btn-salir">Cerrar sesión</button>
+  </div>
+
+  <ol id="pasos" class="pasos" hidden>
+    <li data-paso="1">Abrir notas</li>
+    <li data-paso="2">Revisar</li>
+    <li data-paso="3">Listo</li>
+  </ol>
+
+  <main>
+    <!-- ============ INICIAR SESIÓN ============ -->
+    <section id="pantalla-login" hidden>
+      <h1>Inicia sesión en SKRIMAL</h1>
+      <p class="texto">Entra con tu cuenta de SKRIMAL. <strong>No es tu contraseña de UPBnet.</strong></p>
+
+      <form id="form-login" novalidate>
+        <label for="campo-codigo">Código de estudiante</label>
+        <input id="campo-codigo" name="codigo" inputmode="numeric" autocomplete="username" placeholder="Ej.: 90001" required>
+
+        <label for="campo-password">Contraseña de SKRIMAL</label>
+        <input id="campo-password" name="password" type="password" autocomplete="current-password" required>
+
+        <button type="submit" class="boton principal" id="btn-entrar">Iniciar sesión</button>
+      </form>
+
+      <details class="ajustes">
+        <summary>Dirección del servidor</summary>
+        <label for="campo-api">Servidor de SKRIMAL</label>
+        <input id="campo-api" placeholder="http://localhost:8000">
+        <p class="nota">Solo cámbiala si tu equipo te dio otra dirección.</p>
+      </details>
+    </section>
+
+    <!-- ============ PASO 1: ABRIR LAS NOTAS ============ -->
+    <section id="pantalla-abrir" hidden>
+      <h1>Abre tus notas de UPBnet</h1>
+      <p class="texto">Para traer tus notas, primero abre la página <strong>Notas</strong> de UPBnet.</p>
+      <ol class="instrucciones">
+        <li>Presiona el botón de abajo.</li>
+        <li>Si UPBnet te pide iniciar sesión, entra con tu cuenta de la UPB como siempre.</li>
+        <li>Cuando veas tus notas, presiona otra vez el ícono de <strong>SKRIMAL</strong>.</li>
+      </ol>
+      <button type="button" class="boton principal" id="btn-abrir-notas">Ir a mis notas de UPBnet</button>
+    </section>
+
+    <!-- ============ LEYENDO ============ -->
+    <section id="pantalla-leyendo" hidden>
+      <div class="girando" aria-hidden="true"></div>
+      <h1 class="centrado">Leyendo tus notas…</h1>
+      <p class="texto centrado suave">Estamos revisando todos tus semestres en UPBnet. Tarda unos segundos.</p>
+    </section>
+
+    <!-- ============ PASO 2: REVISAR ============ -->
+    <section id="pantalla-revisar" hidden>
+      <h1>Revisa tus notas</h1>
+      <p class="texto" id="resumen-lectura"></p>
+
+      <div id="destino-unico" class="destino" hidden>
+        <p class="destino-titulo">Se guardarán en</p>
+        <p class="destino-carrera" id="destino-carrera"></p>
+        <p class="destino-detalle" id="destino-detalle"></p>
+      </div>
+
+      <div id="destino-elegir" hidden>
+        <h2 id="titulo-elegir">¿En qué carrera quieres guardarlas?</h2>
+        <p id="ayuda-elegir" class="nota" hidden>Estas materias están en la malla de tus dos carreras. Elige la carrera a la que pertenece tu sesión de UPBnet.</p>
+        <div id="lista-carreras" class="carreras" role="radiogroup" aria-label="Carrera"></div>
+      </div>
+
+
+      <details class="detalle-notas">
+        <summary>Ver mis notas</summary>
+        <div id="lista-gestiones"></div>
+      </details>
+
+      <button type="button" class="boton principal" id="btn-enviar" disabled>Guardar en SKRIMAL</button>
+      <p class="nota centrado">Se actualizan tus notas reales. Tus simulaciones no cambian.</p>
+    </section>
+
+    <!-- ============ PROBLEMA ============ -->
+    <section id="pantalla-problema" hidden>
+      <div class="icono-problema" aria-hidden="true">!</div>
+      <h1 id="problema-titulo"></h1>
+      <p class="texto" id="problema-texto"></p>
+      <details id="problema-detalle" class="detalle-notas" hidden>
+        <summary id="problema-detalle-titulo"></summary>
+        <ul id="problema-lista" class="lista-simple"></ul>
+      </details>
+      <button type="button" class="boton principal" id="btn-reintentar">Intentar otra vez</button>
+    </section>
+
+    <!-- ============ PASO 3: LISTO ============ -->
+    <section id="pantalla-listo" hidden>
+      <div class="exito" aria-hidden="true">✓</div>
+      <h1>¡Listo! Tus notas están en SKRIMAL</h1>
+      <p class="texto" id="resultado-texto"></p>
+      <div id="resultado-faltantes" class="faltantes" hidden>
+        <p><strong>Estas materias no son parte de tu malla, así que no se guardaron:</strong></p>
+        <ul id="lista-faltantes"></ul>
+      </div>
+      <button type="button" class="boton principal" id="btn-cerrar">Cerrar</button>
+    </section>
+
+    <p id="mensaje" class="mensaje" role="alert" hidden></p>
+  </main>
+
+  <script src="../lector-upb.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

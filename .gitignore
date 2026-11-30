@@ -1,0 +1,7 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.idea/
+web-ext-artifacts/
+node_modules/

@@ -5,3 +5,4 @@ __pycache__/
 .idea/
 web-ext-artifacts/
 node_modules/
+mock/notas_recibidas.json

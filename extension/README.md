@@ -1,4 +1,4 @@
-# SKRIMAL – Importador de notas (extensión v7)
+# SKRIMAL – Importador de notas (extensión v8)
 
 Extensión de navegador que **lee las notas e inasistencias del estudiante en UPBnet** y las **envía a SKRIMAL**. Es la "sincronización de la información académica" de las historias de usuario HU 03, HU 16, HU 19 y HU 25.
 
@@ -55,14 +55,23 @@ Si abres la extensión en otra página, te muestra un botón **Ir a mis notas de
 
 ## Contrato con la API de Django
 
+Las rutas siguen la sección 8 de *SKRIMAL: estructura técnica del proyecto* (prefijo `/api/v1/`):
+
+| Ruta | App de Django | Archivo donde se implementa |
+| --- | --- | --- |
+| `auth/login/`, `auth/me/` | `accounts` | `backend/apps/accounts/views.py` |
+| `academic-records/import/verify/`, `academic-records/import/` | `academics` | vista en `backend/apps/academics/views.py`, lógica en `backend/apps/academics/services.py` |
+
+Las inasistencias (`f1p` a `fpf`) se guardan en `AbsenceRecord` de la app `evaluations`.
+
 Todas las rutas, menos el login, llevan el header `Authorization: Token <token>`. Los errores responden `{"detail": "mensaje"}`, y la extensión muestra ese mensaje tal cual, así que debe estar escrito en español claro.
 
 | Endpoint | Envía | Responde | Errores |
 | --- | --- | --- | --- |
-| `POST /api/auth/login/` | `codigo`, `password` | `token`, `nombre`, `codigo` | `400` código o contraseña incorrectos |
-| `GET /api/me/` | — | `nombre`, `codigo`, `codigos: [{codigo, carrera}]` | `401` sesión vencida |
-| `POST /api/notas/verificar/` | `estudiante_en_pagina`, `gestiones` | `mismo_estudiante`, `motivo`, `carreras: [{codigo, carrera, coinciden, total, permitida, motivo, fuera_de_malla}]`, `sugerida`, `ignoradas` | `401` |
-| `POST /api/notas/importar/` | `codigo_estudiante`, `origen`, `capturado_en`, `estudiante_en_pagina`, `gestion_actual`, `gestiones` | `importadas`, `no_encontradas`, `ignoradas` | `401` · `403` código ajeno · `409` notas que no corresponden |
+| `POST /api/v1/auth/login/` | `codigo`, `password` | `token`, `nombre`, `codigo` | `400` código o contraseña incorrectos |
+| `GET /api/v1/auth/me/` | — | `nombre`, `codigo`, `codigos: [{codigo, carrera}]` | `401` sesión vencida |
+| `POST /api/v1/academic-records/import/verify/` | `estudiante_en_pagina`, `gestiones` | `mismo_estudiante`, `motivo`, `carreras: [{codigo, carrera, coinciden, total, permitida, motivo, fuera_de_malla}]`, `sugerida`, `ignoradas` | `401` |
+| `POST /api/v1/academic-records/import/` | `codigo_estudiante`, `origen`, `capturado_en`, `estudiante_en_pagina`, `gestion_actual`, `gestiones` | `importadas`, `no_encontradas`, `ignoradas` | `401` · `403` código ajeno · `409` notas que no corresponden |
 
 Formato de `gestiones`:
 

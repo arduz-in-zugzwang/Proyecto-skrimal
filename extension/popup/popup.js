@@ -14,8 +14,10 @@
  *   listo     -> Paso 3: notas guardadas.
  *
  * Endpoints de Django que usa (detalle en extension/README.md):
- *   POST /api/auth/login/       POST /api/notas/verificar/
- *   GET  /api/me/               POST /api/notas/importar/
+ *   POST /api/v1/auth/login/                      (app accounts)
+ *   GET  /api/v1/auth/me/                         (app accounts)
+ *   POST /api/v1/academic-records/import/verify/  (app academics)
+ *   POST /api/v1/academic-records/import/         (app academics)
  */
 
 // Firefox usa `browser`; Chrome y Edge, `chrome`. Los dos devuelven promesas en MV3.
@@ -30,7 +32,7 @@ const $ = (id) => document.getElementById(id);
 let pestanaActual = null;   // pestaña donde se abrió la extensión
 let abrirEnMisma = false;   // true si ya está en UPBnet, pero no en Notas
 let notasLeidas = null;     // lo que devolvió leerNotasUPB()
-let verificacion = null;    // lo que respondió /api/notas/verificar/
+let verificacion = null;    // lo que respondió /api/v1/academic-records/import/verify/
 let carreraElegida = null;
 
 // ======================================================= utilidades
@@ -199,7 +201,7 @@ $("form-login").addEventListener("submit", async (evento) => {
   try {
     await api.storage.local.set({ apiUrl });
     await api.storage.local.remove(["token"]);
-    const sesion = await llamarApi("/api/auth/login/", {
+    const sesion = await llamarApi("/api/v1/auth/login/", {
       method: "POST",
       body: JSON.stringify({ codigo, password }),
     });
@@ -254,7 +256,7 @@ async function leerNotas() {
   }
 
   try {
-    verificacion = await llamarApi("/api/notas/verificar/", {
+    verificacion = await llamarApi("/api/v1/academic-records/import/verify/", {
       method: "POST",
       body: JSON.stringify({
         estudiante_en_pagina: notasLeidas.estudiante_en_pagina,
@@ -405,7 +407,7 @@ $("btn-enviar").addEventListener("click", async () => {
   cargando(boton, true);
   limpiarMensaje();
   try {
-    const respuesta = await llamarApi("/api/notas/importar/", {
+    const respuesta = await llamarApi("/api/v1/academic-records/import/", {
       method: "POST",
       body: JSON.stringify({
         codigo_estudiante: carreraElegida,

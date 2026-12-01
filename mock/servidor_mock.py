@@ -4,8 +4,10 @@ SKRIMAL · Servidor de prueba (mock)
 Hace de "Django" mientras el backend real no está listo. Responde los mismos
 endpoints que usará la extensión:
 
-    POST /api/auth/login/       POST /api/notas/verificar/
-    GET  /api/me/               POST /api/notas/importar/
+    POST /api/v1/auth/login/                      (en Django: app accounts)
+    GET  /api/v1/auth/me/                         (en Django: app accounts)
+    POST /api/v1/academic-records/import/verify/  (en Django: app academics)
+    POST /api/v1/academic-records/import/         (en Django: app academics)
 
 Solo RECIBE las notas que manda la extensión (no es una página web).
 La extensión lee tu UPBnet original.
@@ -31,11 +33,10 @@ from urllib.parse import urlparse
 
 # ----------------------------------------------------------------- configuración
 
-NOMBRE_CUENTA = "Andrea Trujillo Antezana"   # ← tu nombre tal como aparece en UPBnet
+NOMBRE_CUENTA = "Andrea Trujillo Antezana"
 PUERTO = 8000
 MINIMO_COINCIDENCIA = 0.60                   # % de materias que deben estar en la malla
 
-# Una sola persona con dos carreras (dos códigos). Solo se entra con el asignado.
 CUENTA = {
     "codigo_asignado": "90001",
     "password": "demo",
@@ -64,8 +65,7 @@ def normalizar(texto: str) -> str:
 MALLAS_NORMALIZADAS = {
     cid: {normalizar(m) for m in datos["materias"]} for cid, datos in MALLAS.items()
 }
-# Materias del preuniversitario: no son de ninguna carrera, así que no cuentan
-# para el porcentaje ni se guardan como notas de la carrera.
+
 PREUNIVERSITARIO = {normalizar(m) for m in _DATOS_MALLAS.get("preuniversitario", [])}
 PREFIJO_PREUNIVERSITARIO = normalizar(_DATOS_MALLAS.get("prefijo_preuniversitario", "PREPA"))
 
@@ -125,8 +125,6 @@ def verificar(estudiante_en_pagina: str, gestiones) -> dict:
             "fuera_de_malla": fuera_de_malla,
         })
 
-    # Se sugiere la carrera con más coincidencias. Si hay empate (por ejemplo, solo
-    # materias comunes de primer semestre), no se sugiere ninguna: elige el estudiante.
     permitidas = sorted((c for c in carreras if c["permitida"]), key=lambda c: -c["coinciden"])
     empate = len(permitidas) > 1 and permitidas[0]["coinciden"] == permitidas[1]["coinciden"]
     sugerida = permitidas[0]["codigo"] if permitidas and not empate else None
@@ -204,7 +202,7 @@ class Manejador(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        if url.path == "/api/me/":
+        if url.path == "/api/v1/auth/me/":
             if not self._autenticado():
                 return self._error(401, "Tu sesión expiró. Inicia sesión otra vez.")
             return self._responder(200, {
@@ -218,7 +216,7 @@ class Manejador(BaseHTTPRequestHandler):
         ruta = urlparse(self.path).path
         datos = self._json()
 
-        if ruta == "/api/auth/login/":
+        if ruta == "/api/v1/auth/login/":
             codigo = str(datos.get("codigo", "")).strip()
             if codigo != CUENTA["codigo_asignado"] or datos.get("password") != CUENTA["password"]:
                 return self._error(400, "Código de estudiante o contraseña incorrectos.")
@@ -233,7 +231,7 @@ class Manejador(BaseHTTPRequestHandler):
         gestiones = datos.get("gestiones") or []
         nombre_pagina = datos.get("estudiante_en_pagina", "")
 
-        if ruta == "/api/notas/verificar/":
+        if ruta == "/api/v1/academic-records/import/verify/":
             resultado = verificar(nombre_pagina, gestiones)
             if resultado["ignoradas"]:
                 print(f"  · Preuniversitario (no cuenta): {', '.join(resultado['ignoradas'])}")
@@ -245,7 +243,7 @@ class Manejador(BaseHTTPRequestHandler):
                         print(f"        \"{nombre}\",")
             return self._responder(200, resultado)
 
-        if ruta == "/api/notas/importar/":
+        if ruta == "/api/v1/academic-records/import/":
             codigo = str(datos.get("codigo_estudiante", ""))
             if codigo not in {i["codigo"] for i in CUENTA["codigos"]}:
                 return self._error(403, "Ese código de estudiante no pertenece a tu cuenta.")
@@ -290,7 +288,7 @@ def main():
         servidor = ThreadingHTTPServer(("127.0.0.1", PUERTO), Manejador)
 
     print("SKRIMAL · servidor de prueba encendido")
-    print(f"  API:            http://localhost:{PUERTO}/api/")
+    print(f"  API:            http://localhost:{PUERTO}/api/v1/")
     print(f"  Cuenta:         {CUENTA['codigo_asignado']} / {CUENTA['password']}  ({NOMBRE_CUENTA})")
     print("  Para apagarlo:  Ctrl + C\n")
     try:

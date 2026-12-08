@@ -14,8 +14,9 @@
  *   listo     -> Paso 3: notas guardadas.
  *
  * Endpoints de Django que usa (detalle en extension/README.md):
- *   POST /api/v1/auth/login/                      (app accounts)
- *   GET  /api/v1/auth/me/                         (app accounts)
+ *   POST /api/v1/auth/extension/login/            (app accounts, sin cookies)
+ *   POST /api/v1/auth/extension/refresh/          (app accounts)
+ *   POST /api/v1/auth/extension/logout/           (app accounts)
  *   POST /api/v1/academic-records/import/verify/  (app academics)
  *   POST /api/v1/academic-records/import/         (app academics)
  */
@@ -87,21 +88,42 @@ function cargando(boton, activo) {
 
 const quitarBarraFinal = (url) => url.replace(/\/+$/, "");
 
+const CLAVES_SESION = ["access", "refresh", "nombre", "codigo"];
+
 async function leerAlmacen() {
-  const datos = await api.storage.local.get(["apiUrl", "token", "nombre", "codigo"]);
+  const datos = await api.storage.local.get(["apiUrl", ...CLAVES_SESION]);
   return { ...datos, apiUrl: datos.apiUrl || API_POR_DEFECTO };
 }
 
+/** El token de acceso dura 15 minutos: pide uno nuevo con el de renovación. */
+async function renovarAcceso() {
+  const { apiUrl, refresh } = await leerAlmacen();
+  if (!refresh) return false;
+  try {
+    const respuesta = await fetch(quitarBarraFinal(apiUrl) + "/api/v1/auth/extension/refresh/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+    });
+    if (!respuesta.ok) return false;
+    const { access } = await respuesta.json();
+    await api.storage.local.set({ access });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 /** Llama a la API de SKRIMAL. Lanza un Error con un mensaje para el estudiante. */
-async function llamarApi(ruta, opciones = {}) {
-  const { apiUrl, token } = await leerAlmacen();
+async function llamarApi(ruta, opciones = {}, reintentar = true) {
+  const { apiUrl, access } = await leerAlmacen();
   let respuesta;
   try {
     respuesta = await fetch(quitarBarraFinal(apiUrl) + ruta, {
       ...opciones,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Token ${token}` } : {}),
+        ...(access ? { Authorization: `Bearer ${access}` } : {}),
       },
     });
   } catch (_) {
@@ -115,8 +137,9 @@ async function llamarApi(ruta, opciones = {}) {
     /* respuesta sin JSON */
   }
 
-  if (respuesta.status === 401 && token) {
-    await api.storage.local.remove(["token", "nombre", "codigo"]);
+  if (respuesta.status === 401 && access) {
+    if (reintentar && (await renovarAcceso())) return llamarApi(ruta, opciones, false);
+    await api.storage.local.remove(CLAVES_SESION);
     mostrarPantalla("login");
     mostrarMensaje("Tu sesión de SKRIMAL terminó. Inicia sesión otra vez.");
     const error = new Error("");
@@ -140,10 +163,10 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // ======================================================= inicio
 
 async function iniciar() {
-  const { token, nombre, codigo, apiUrl } = await leerAlmacen();
+  const { access, nombre, codigo, apiUrl } = await leerAlmacen();
   $("campo-api").value = apiUrl;
 
-  if (!token) {
+  if (!access) {
     mostrarPantalla("login");
     return;
   }
@@ -200,14 +223,15 @@ $("form-login").addEventListener("submit", async (evento) => {
   limpiarMensaje();
   try {
     await api.storage.local.set({ apiUrl });
-    await api.storage.local.remove(["token"]);
-    const sesion = await llamarApi("/api/v1/auth/login/", {
+    await api.storage.local.remove(CLAVES_SESION);
+    const sesion = await llamarApi("/api/v1/auth/extension/login/", {
       method: "POST",
       body: JSON.stringify({ codigo, password }),
     });
-    await api.storage.local.set({ token: sesion.token, nombre: sesion.nombre, codigo: sesion.codigo });
+    const usuario = { nombre: sesion.usuario.nombre, codigo: sesion.contexto.codigo };
+    await api.storage.local.set({ access: sesion.access, refresh: sesion.refresh, ...usuario });
     $("campo-password").value = "";
-    pintarUsuario(sesion.nombre, sesion.codigo);
+    pintarUsuario(usuario.nombre, usuario.codigo);
     await revisarPestana();
   } catch (error) {
     if (!error.sesionTerminada) mostrarMensaje(error.message);
@@ -217,7 +241,16 @@ $("form-login").addEventListener("submit", async (evento) => {
 });
 
 $("btn-salir").addEventListener("click", async () => {
-  await api.storage.local.remove(["token", "nombre", "codigo"]);
+  const { apiUrl, refresh } = await leerAlmacen();
+  if (refresh) {
+    // Revoca la sesión en SKRIMAL; si el servidor no responde, igual se cierra aquí.
+    fetch(quitarBarraFinal(apiUrl) + "/api/v1/auth/extension/logout/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+    }).catch(() => {});
+  }
+  await api.storage.local.remove(CLAVES_SESION);
   notasLeidas = verificacion = carreraElegida = null;
   mostrarPantalla("login");
   mostrarMensaje("Cerraste sesión en la extensión.", "ok");

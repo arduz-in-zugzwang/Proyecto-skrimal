@@ -48,3 +48,45 @@ def complete_registration(ci, codigo, password):
     user.set_password(password)
     user.save(update_fields=['password'])
     return code
+
+
+# --- PB-15: bloquear y restablecer el acceso -------------------------------------------------
+
+REASON_REQUIRED = 'Debes escribir el motivo.'
+OWN_ACCOUNT = 'No puedes desactivar tu propia cuenta.'
+
+
+def end_sessions(user):
+    """Revoca todos los tokens de la cuenta: las sesiones abiertas dejan de funcionar."""
+    from django.conf import settings
+    if not settings.JWT_AVAILABLE:
+        return
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+    for token in OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True):
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
+@transaction.atomic
+def set_account_status(user, *, active, reason, actor):
+    """Desactiva o reactiva una cuenta con motivo obligatorio y la registra en la auditoría.
+
+    Devuelve False si la cuenta ya estaba en ese estado.
+    """
+    from apps.audit.models import AuditAction
+    from apps.audit.services import record_action
+
+    reason = (reason or '').strip()
+    if not reason:
+        raise ValidationError(REASON_REQUIRED)
+    if not active and user.pk == actor.pk:
+        raise ValidationError(OWN_ACCOUNT)
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if user.is_active == active:
+        return False
+    user.is_active = active
+    user.save(update_fields=['is_active'])
+    if not active:
+        end_sessions(user)
+    record_action(actor, user, AuditAction.REACTIVATED if active else AuditAction.DEACTIVATED,
+                  reason=reason, changes={'estado_usuario': (not active, active)})
+    return True

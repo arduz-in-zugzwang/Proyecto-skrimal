@@ -4,8 +4,9 @@ SKRIMAL · Servidor de prueba (mock)
 Hace de "Django" mientras el backend real no está listo. Responde los mismos
 endpoints que usará la extensión:
 
-    POST /api/v1/auth/login/                      (en Django: app accounts)
-    GET  /api/v1/auth/me/                         (en Django: app accounts)
+    POST /api/v1/auth/extension/login/            (en Django: app accounts)
+    POST /api/v1/auth/extension/refresh/          (en Django: app accounts)
+    POST /api/v1/auth/extension/logout/           (en Django: app accounts)
     POST /api/v1/academic-records/import/verify/  (en Django: app academics)
     POST /api/v1/academic-records/import/         (en Django: app academics)
 
@@ -33,10 +34,11 @@ from urllib.parse import urlparse
 
 # ----------------------------------------------------------------- configuración
 
-NOMBRE_CUENTA = "Andrea Trujillo Antezana"
+NOMBRE_CUENTA = "Andrea Trujillo Antezana"   # ← tu nombre tal como aparece en UPBnet
 PUERTO = 8000
 MINIMO_COINCIDENCIA = 0.60                   # % de materias que deben estar en la malla
 
+# Una sola persona con dos carreras (dos códigos). Solo se entra con el asignado.
 CUENTA = {
     "codigo_asignado": "90001",
     "password": "demo",
@@ -50,7 +52,8 @@ CARPETA = Path(__file__).resolve().parent
 _DATOS_MALLAS = json.loads((CARPETA / "mallas.json").read_text(encoding="utf-8"))
 MALLAS = _DATOS_MALLAS["carreras"]
 ARCHIVO_NOTAS = CARPETA / "notas_recibidas.json"
-TOKENS: set[str] = set()
+TOKENS: set[str] = set()          # tokens de acceso vigentes
+RENOVACION: set[str] = set()      # tokens de renovación vigentes
 
 
 # ----------------------------------------------------------------- utilidades
@@ -65,7 +68,8 @@ def normalizar(texto: str) -> str:
 MALLAS_NORMALIZADAS = {
     cid: {normalizar(m) for m in datos["materias"]} for cid, datos in MALLAS.items()
 }
-
+# Materias del preuniversitario: no son de ninguna carrera, así que no cuentan
+# para el porcentaje ni se guardan como notas de la carrera.
 PREUNIVERSITARIO = {normalizar(m) for m in _DATOS_MALLAS.get("preuniversitario", [])}
 PREFIJO_PREUNIVERSITARIO = normalizar(_DATOS_MALLAS.get("prefijo_preuniversitario", "PREPA"))
 
@@ -125,6 +129,8 @@ def verificar(estudiante_en_pagina: str, gestiones) -> dict:
             "fuera_de_malla": fuera_de_malla,
         })
 
+    # Se sugiere la carrera con más coincidencias. Si hay empate (por ejemplo, solo
+    # materias comunes de primer semestre), no se sugiere ninguna: elige el estudiante.
     permitidas = sorted((c for c in carreras if c["permitida"]), key=lambda c: -c["coinciden"])
     empate = len(permitidas) > 1 and permitidas[0]["coinciden"] == permitidas[1]["coinciden"]
     sugerida = permitidas[0]["codigo"] if permitidas and not empate else None
@@ -191,7 +197,7 @@ class Manejador(BaseHTTPRequestHandler):
 
     def _autenticado(self) -> bool:
         cabecera = self.headers.get("Authorization", "")
-        return cabecera.startswith("Token ") and cabecera[6:] in TOKENS
+        return cabecera.startswith("Bearer ") and cabecera[7:] in TOKENS
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -216,14 +222,36 @@ class Manejador(BaseHTTPRequestHandler):
         ruta = urlparse(self.path).path
         datos = self._json()
 
-        if ruta == "/api/v1/auth/login/":
+        # Mismo formato que apps/accounts/extension_views.py del backend real.
+        if ruta == "/api/v1/auth/extension/login/":
             codigo = str(datos.get("codigo", "")).strip()
             if codigo != CUENTA["codigo_asignado"] or datos.get("password") != CUENTA["password"]:
-                return self._error(400, "Código de estudiante o contraseña incorrectos.")
-            token = secrets.token_hex(20)
-            TOKENS.add(token)
+                return self._error(401, "Código o contraseña incorrectos.")
+            acceso, renovacion = secrets.token_hex(20), secrets.token_hex(20)
+            TOKENS.add(acceso)
+            RENOVACION.add(renovacion)
+            carrera = MALLAS[CUENTA["codigos"][0]["carrera_id"]]["nombre"]
             print(f"  ✔ Inicio de sesión: {codigo}")
-            return self._responder(200, {"token": token, "nombre": NOMBRE_CUENTA, "codigo": codigo})
+            return self._responder(200, {
+                "usuario": {"id": 1, "nombre": NOMBRE_CUENTA},
+                "contexto": {"codigo": codigo, "carrera": carrera},
+                "access": acceso,
+                "refresh": renovacion,
+            })
+
+        if ruta == "/api/v1/auth/extension/refresh/":
+            if datos.get("refresh") not in RENOVACION:
+                return self._error(401, "El acceso ha vencido.")
+            acceso = secrets.token_hex(20)
+            TOKENS.add(acceso)
+            return self._responder(200, {"access": acceso})
+
+        if ruta == "/api/v1/auth/extension/logout/":
+            RENOVACION.discard(datos.get("refresh"))
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            return
 
         if not self._autenticado():
             return self._error(401, "Tu sesión expiró. Inicia sesión otra vez.")

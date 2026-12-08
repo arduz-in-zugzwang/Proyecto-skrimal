@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
 from .models import User
@@ -22,3 +23,11 @@ class CustomUserChangeForm(UserChangeForm):
             'groups',
             'user_permissions',
         )
+
+
+class AccountStatusForm(forms.Form):
+    """PB-15: el motivo es obligatorio para desactivar o reactivar una cuenta."""
+    motivo = forms.CharField(
+        label='Motivo', max_length=500, widget=forms.Textarea(attrs={'rows': 3, 'cols': 60}),
+        error_messages={'required': 'Debes escribir el motivo.'},
+    )

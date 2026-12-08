@@ -75,3 +75,23 @@ class NotificationStudentCode(models.Model):
                 name='notificacion_lectura_coherente',
             ),
         ]
+
+
+# --- PB-15: anuncios informativos ------------------------------------------------------------
+
+ANNOUNCEMENT_KINDS = (NotificationType.GENERAL, NotificationType.COURSE)
+
+
+class AnnouncementManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(kind__in=ANNOUNCEMENT_KINDS)
+
+
+class Announcement(Notification):
+    """Vista de las notificaciones de tipo anuncio (general o de materia). No crea otra tabla."""
+    objects = AnnouncementManager()
+
+    class Meta:
+        proxy = True
+        verbose_name = 'anuncio'
+        verbose_name_plural = 'anuncios'

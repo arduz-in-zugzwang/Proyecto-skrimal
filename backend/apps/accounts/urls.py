@@ -20,6 +20,15 @@ if settings.JWT_AVAILABLE:
         path('auth/active-code/', ContextView.as_view()),
         path('student-codes/', CodeListView.as_view()),
     ]
+
+    from .extension_views import ExtensionLoginView, ExtensionLogoutView, ExtensionRefreshView
+
+    # Extensión del navegador: los tokens van en el cuerpo, sin cookies (ver extension_views.py).
+    urlpatterns += [
+        path('auth/extension/login/', ExtensionLoginView.as_view()),
+        path('auth/extension/refresh/', ExtensionRefreshView.as_view()),
+        path('auth/extension/logout/', ExtensionLogoutView.as_view()),
+    ]
 else:
     urlpatterns += [
         path(route, jwt_unavailable) for route in (

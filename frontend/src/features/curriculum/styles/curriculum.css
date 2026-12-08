@@ -43,24 +43,129 @@
   text-transform: none;
 }
 .curriculum-page .curriculum-future-action:disabled  { opacity: .72; cursor: not-allowed; }
-.curriculum-page .curriculum-board-viewport  {
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-right: 1px solid #d2d5d7;
-  border-bottom: 1px solid #d2d5d7;
-  border-left: 1px solid #d2d5d7;
-  background: rgba(255,255,255,.96);
-  scrollbar-color: #b8c0c5 #edf0f1;
-  scrollbar-width: thin;
+
+/* Controles de zoom: se mantienen fuera del lienzo para no tapar las materias. */
+.curriculum-page .curriculum-zoom-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4rem;
+  min-height: 2.8rem;
+  padding: .4rem .65rem;
+  border: 1px solid #d2d5d7;
+  border-bottom: 0;
+  background: rgba(255,255,255,.98);
 }
-.curriculum-page .curriculum-board  {
+.curriculum-page .curriculum-zoom-label {
+  margin-right: .2rem;
+  color: #4b5563;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.curriculum-page .curriculum-zoom-button,
+.curriculum-page .curriculum-zoom-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0 .55rem;
+  border: 1px solid #cbd2d8;
+  border-radius: .45rem;
+  background: #fff;
+  color: #273444;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.curriculum-page .curriculum-zoom-reset { min-width: 3.4rem; font-size: .72rem; }
+.curriculum-page .curriculum-zoom-button:hover:not(:disabled),
+.curriculum-page .curriculum-zoom-reset:hover:not(:disabled) {
+  border-color: #7d9aad;
+  background: #f1f7fa;
+}
+.curriculum-page .curriculum-zoom-button:disabled,
+.curriculum-page .curriculum-zoom-reset:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.curriculum-page .curriculum-zoom-value {
+  min-width: 3.3rem;
+  color: #273444;
+  text-align: center;
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.curriculum-page .curriculum-zoom-hint {
+  margin-left: .55rem;
+  color: #77818a;
+  font-size: .68rem;
+}
+
+.curriculum-page .curriculum-board-viewport  {
   position: relative;
-  width: max-content;
+  width: 100%;
+  min-height: 16rem;
+  max-height: min(76vh, 860px);
+  overflow: auto;
+  border: 1px solid #d2d5d7;
+  background: rgba(255,255,255,.97);
+  scrollbar-color: #aeb9c1 #edf0f1;
+  scrollbar-width: thin;
+  cursor: grab;
+  overscroll-behavior: contain;
+}
+/* El lienzo no selecciona texto al arrastrar, pero las materias siguen siendo clicables. */
+.curriculum-page .curriculum-board-viewport,
+.curriculum-page .curriculum-board-viewport *,
+.curriculum-page .curriculum-board-viewport *::before,
+.curriculum-page .curriculum-board-viewport *::after {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
+/* Refuerzo para textos de materias y encabezados en navegadores Chromium. */
+.curriculum-page .curriculum-board-viewport .course-card,
+.curriculum-page .curriculum-board-viewport .course-card *,
+.curriculum-page .curriculum-board-viewport .semester-heading {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.curriculum-page .curriculum-board-viewport ::selection {
+  color: inherit;
+  background: transparent;
+}
+
+.curriculum-page .curriculum-board-viewport.is-panning,
+.curriculum-page .curriculum-board-viewport.is-panning * {
+  cursor: grabbing !important;
+}
+.curriculum-page .curriculum-board-viewport:focus-visible {
+  outline: 2px solid #2698e8;
+  outline-offset: -2px;
+}
+.curriculum-page .curriculum-board-stage {
+  position: relative;
   min-width: 100%;
   min-height: 14rem;
-  padding: 1.1rem 1.25rem 1.7rem;
+}
+.curriculum-page .curriculum-board  {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  min-height: 14rem;
+  padding: 1.1rem 1.25rem 4.5rem;
+  box-sizing: border-box;
   isolation: isolate;
+  transform-origin: top left;
+  will-change: transform;
 }
 .curriculum-page .curriculum-prerequisite-layer  {
   position: absolute;
@@ -68,6 +173,21 @@
   inset: 0;
   overflow: visible;
   pointer-events: none;
+  shape-rendering: geometricPrecision;
+}
+.curriculum-page .curriculum-prerequisite-halo {
+  stroke: rgba(255,255,255,.98);
+  stroke-width: 5.2;
+  stroke-linecap: square;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.curriculum-page .curriculum-prerequisite-path {
+  stroke-width: 2.7;
+  stroke-linecap: square;
+  stroke-linejoin: round;
+  stroke-miterlimit: 3;
+  vector-effect: non-scaling-stroke;
 }
 .curriculum-page .semester-columns  {
   position: relative;
@@ -135,6 +255,8 @@
   .curriculum-page .curriculum-toolbar h2  { grid-column: 1 / -1; grid-row: 1; }
   .curriculum-page .curriculum-toolbar .curriculum-future-action:first-child  { grid-column: 1; grid-row: 2; }
   .curriculum-page .curriculum-toolbar .curriculum-future-action:last-child  { grid-column: 2; grid-row: 2; }
+  .curriculum-page .curriculum-zoom-toolbar { justify-content: center; flex-wrap: wrap; }
+  .curriculum-page .curriculum-zoom-hint { flex-basis: 100%; margin: .1rem 0 0; text-align: center; }
   .curriculum-page .semester-columns  { grid-auto-columns: 9.8rem; gap: 1.8rem; }
   .curriculum-page .semester-column  { width: 9.8rem; }
   .curriculum-page .course-card  { width: 8.9rem; }

@@ -8,4 +8,5 @@ export const endpoints = {
   activeCode: '/auth/active-code/',
   me: '/auth/me/',
   csrf: '/auth/csrf/',
+  curriculum: '/curriculum/active/',
 } as const

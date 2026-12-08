@@ -139,8 +139,8 @@ class Course(models.Model):
         ordering = ('code',)
         constraints = (
             models.CheckConstraint(
-                condition=models.Q(credits__gt=0),
-                name='materia_creditos_positivos',
+                condition=models.Q(credits__gte=0),
+                name='materia_creditos_no_negativos',
             ),
         )
 

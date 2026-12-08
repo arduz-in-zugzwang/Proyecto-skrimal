@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "SKRIMAL – Importador de notas",
+  "short_name": "SKRIMAL",
+  "version": "8.0.0",
+  "description": "Lee tus notas e inasistencias de UPBnet y las envía a SKRIMAL para actualizar tu malla curricular.",
+  "icons": {
+    "16": "icons/icono-16.png",
+    "32": "icons/icono-32.png",
+    "48": "icons/icono-48.png",
+    "128": "icons/icono-128.png"
+  },
+  "action": {
+    "default_title": "SKRIMAL – Importar notas",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icono-16.png",
+      "32": "icons/icono-32.png"
+    }
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://sistemas.upb.edu/*",
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "skrimal-importador@skrimal.app",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["websiteContent", "authenticationInfo"]
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.idea/
+web-ext-artifacts/
+node_modules/
+mock/notas_recibidas.json
+db.sqlite3
+.env
+/local/explicacionBD.md

@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<p>
+  {% if active %}
+    Estas cuentas podrán volver a iniciar sesión:
+  {% else %}
+    Estas cuentas no podrán iniciar sesión y sus sesiones abiertas se cerrarán:
+  {% endif %}
+</p>
+<ul>
+  {% for user in users %}<li>{{ user }}</li>{% endfor %}
+</ul>
+
+<form method="post">
+  {% csrf_token %}
+  {% for user in users %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ user.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="confirmar" value="1">
+  {{ form.non_field_errors }}
+  <p>
+    {{ form.motivo.errors }}
+    <label for="{{ form.motivo.id_for_label }}"><strong>{{ form.motivo.label }}</strong> (obligatorio)</label><br>
+    {{ form.motivo }}
+  </p>
+  <p>El motivo queda registrado en la auditoría junto con tu usuario y la fecha.</p>
+  <input type="submit" class="default" value="{% if active %}Reactivar{% else %}Desactivar{% endif %}">
+  <a href="{% url opts|admin_urlname:'changelist' %}" class="button cancel-link">Cancelar</a>
+</form>
+{% endblock %}

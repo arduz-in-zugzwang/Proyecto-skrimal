@@ -1,0 +1,36 @@
+import './mainLayout.css'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { logout } from '../../features/auth/services/sessionApi'
+import { readableError } from '../../api/client'
+
+export function MainLayout() {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  return <>
+    {location.pathname === '/mi-carrera' && <div className="curriculum-top-title">MI CARRERA</div>}
+    <header className="masthead main-masthead">
+      <Link to="/inicio" className="masthead-brand">SKRIMAL</Link>
+      <nav className="masthead-navigation" aria-label="Navegación principal">
+        <NavLink to="/mi-carrera" className={({ isActive }) => isActive ? 'masthead-link is-active' : 'masthead-link'}>Mi Carrera</NavLink>
+        <span className="masthead-link masthead-placeholder" aria-disabled="true">Foro</span>
+        <button type="button" className="masthead-notifications" aria-label="Notificaciones próximamente" disabled>🔔</button>
+      </nav>
+      <button className="masthead-profile" aria-label="Abrir menú de perfil" aria-expanded={open} onClick={() => setOpen(!open)}>◉</button>
+    </header>
+    {open && <nav className="profile-menu" aria-label="Perfil">
+      <Link to="/perfil/carreras" onClick={() => setOpen(false)}>Cambiar de carrera</Link>
+      <button disabled={busy} onClick={async () => {
+        setBusy(true)
+        try { await logout(); navigate('/acceso', { replace: true }) }
+        catch (err) { setError(readableError(err)) }
+        finally { setBusy(false) }
+      }}>Cerrar sesión</button>
+    </nav>}
+    {error && <p role="alert">{error}</p>}
+    <main className="workspace"><Outlet /></main>
+  </>
+}

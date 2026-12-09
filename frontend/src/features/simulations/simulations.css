@@ -42,6 +42,44 @@
 
 .simulation-tile:hover:not(:disabled) { border-color: #253d49; }
 .simulation-tile strong { font-family: ui-monospace, monospace; }
+.simulation-gallery-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block-end: .75rem; }
+.simulation-gallery-tools button { margin: 0; }
+.simulation-gallery-item { position: relative; min-width: 0; }
+.simulation-gallery-item .simulation-tile { width: 100%; height: 100%; }
+.simulation-gallery-item .simulation-tile strong { padding-inline-end: 1.8rem; }
+.simulation-gallery-item .simulation-tile[aria-pressed="true"] { outline: 2px solid #1b5e82; outline-offset: 2px; }
+.simulation-menu-toggle {
+  position: absolute;
+  inset: .4rem .4rem auto auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 .25rem;
+}
+.simulation-context-menu {
+  position: absolute;
+  z-index: 3;
+  inset: 2.65rem .4rem auto auto;
+  display: grid;
+  min-width: 9.5rem;
+  padding: .25rem;
+  border: 1px solid #9aaab2;
+  border-radius: .35rem;
+  background: white;
+  box-shadow: 0 .3rem .9rem rgb(17 24 39 / .17);
+}
+.simulation-context-menu button {
+  margin: 0;
+  padding: .4rem .6rem;
+  border: 0;
+  border-radius: .2rem;
+  background: white;
+  color: #171719;
+  text-align: start;
+}
+.simulation-context-menu button:hover, .simulation-context-menu button:focus-visible { background: #e8eef1; }
+.simulation-context-menu button:last-child { color: #a32627; }
+.simulation-delete { background: #9b2325; border-color: #9b2325; color: white; }
 .simulation-create { place-content: center; grid-template-rows: auto auto; text-align: center; border-style: dashed; }
 .simulation-create span { font-size: 1.8rem; line-height: 1; }
 
@@ -63,6 +101,85 @@
 .simulation-actions button { margin: 0 .4rem 0 0; }
 
 .simulation-curriculum.curriculum-page { padding: 0; }
+.simulation-curriculum.curriculum-page .curriculum-zoom-toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: .45rem;
+}
+.simulation-board-modes {
+  display: inline-flex;
+  margin-inline-end: auto;
+  border: 1px solid #121212;
+  border-radius: .4rem;
+  background: #121212;
+}
+.simulation-board-modes button {
+  margin: 0;
+  min-height: 2.25rem;
+  padding: .4rem .75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.simulation-board-modes button:first-child {
+  border-start-start-radius: .3rem;
+  border-end-start-radius: .3rem;
+}
+.simulation-board-modes button:last-child {
+  border-inline-start: 1px solid #777;
+  border-start-end-radius: .3rem;
+  border-end-end-radius: .3rem;
+}
+.simulation-board-modes button[aria-pressed="true"] {
+  background: #414141;
+  color: white;
+  box-shadow: inset 0 -3px #fff;
+}
+.simulation-board-modes button[aria-pressed="false"]:hover:not(:disabled) { background: #303030; }
+.simulation-board-modes button:focus-visible { outline: 2px solid #1674aa; outline-offset: 2px; }
+.simulation-move-controls {
+  display: grid;
+  gap: .65rem;
+  margin-block: .75rem;
+  padding: .9rem 1rem;
+  border: 2px solid #293840;
+  border-radius: .4rem;
+  background: white;
+}
+.simulation-move-controls h2 { margin: 0; color: #171719; font-size: 1rem; }
+.simulation-move-controls p { margin: 0; }
+.simulation-move-controls select {
+  display: block;
+  max-width: 100%;
+  margin-top: .3rem;
+  padding: .4rem .55rem;
+  border: 1px solid #72848d;
+  border-radius: .25rem;
+}
+.simulation-warning, .simulation-blocked { padding: .45rem .65rem; border-inline-start: .3rem solid; }
+.simulation-warning { background: #fff4d5; color: #603900; }
+.simulation-blocked { background: #fde8e7; color: #821c1b; }
+.simulation-blocked ul { margin-block: .35rem 0; padding-inline-start: 1.35rem; }
+.simulation-curriculum .simulation-semester-credits {
+  margin: -.65rem 0 .6rem;
+  color: #36454e;
+  font-size: .72rem;
+  text-align: center;
+}
+.simulation-curriculum.curriculum-page .curriculum-board-viewport .course-card[draggable="true"] {
+  -webkit-user-drag: element !important;
+  cursor: grab;
+}
+.simulation-curriculum.curriculum-page .semester-column.is-drop-target {
+  border-radius: .3rem;
+  outline: 2px dashed #35657d;
+  outline-offset: .25rem;
+  background: #edf5fa;
+}
+
 .simulation-edit-tools,
 .simulation-history-actions {
   display: flex;

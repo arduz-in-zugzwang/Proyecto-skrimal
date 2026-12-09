@@ -9,6 +9,7 @@ export interface CurriculumCourse {
   materia_id: number
   codigo: string
   nombre: string
+  creditos: number
   area: CurriculumArea
 }
 

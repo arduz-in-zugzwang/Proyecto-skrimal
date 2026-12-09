@@ -1,25 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CurriculumBoard } from '../curriculum/components/CurriculumBoard'
 import '../curriculum/styles/curriculum.css'
-import type { Simulation } from './simulationStorage'
+import { SIMULATION_NAME_LIMIT, type Simulation } from './simulationStorage'
+import { SimulationDialog } from './SimulationDialog'
+import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning } from './simulationValidation'
 
 interface SimulationEditorProps {
   simulation: Simulation
-  onSave: (simulation: Simulation) => void
+  lockedCourses: ReadonlySet<number> | null
+  failedAttempts: number | null
+  onSave: (simulation: Simulation) => boolean
   onClose: () => void
-}
-
-function SimulationDialog({ titleId, onClose, children }: { titleId: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
-
-  return <dialog ref={dialog} className="simulation-reset-dialog" aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); onClose() }}>{children}</dialog>
 }
 
 type SimulationHistory = {
@@ -28,20 +19,37 @@ type SimulationHistory = {
   future: Simulation[]
 }
 
-export function SimulationEditor({ simulation, onSave, onClose }: SimulationEditorProps) {
+export function SimulationEditor({ simulation, lockedCourses, failedAttempts, onSave, onClose }: SimulationEditorProps) {
   const [history, setHistory] = useState<SimulationHistory>({ past: [], present: simulation, future: [] })
   const [name, setName] = useState(simulation.name)
+  const [hasSaved, setHasSaved] = useState(Boolean(simulation.name))
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [editMode, setEditMode] = useState(false)
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [moveError, setMoveError] = useState('')
   const draft = history.present
+  const pairs = useMemo(() => prerequisitePairs(draft.curriculum?.prerequisites ?? []), [draft.curriculum])
+  const planning = useMemo(() => validatePlanning(draft, pairs), [draft, pairs])
+  const hasCatalogData = Boolean(draft.curriculum && draft.courses.every(course => course.credits !== undefined))
+  const canEdit = hasCatalogData && lockedCourses !== null
+  const canSavePlan = hasCatalogData && planning.issues.length === 0
+  const trimmedName = name.trim()
+  const validName = trimmedName.length > 0 && trimmedName.length <= SIMULATION_NAME_LIMIT
+  const lastSaved = useRef({ draft: simulation, name: simulation.name })
   const originalSemesters = draft.curriculum?.originalSemesters
+  const selectedCourse = draft.courses.find(course => course.id === selectedCourseId)
   const extraSemesters = originalSemesters
     ? draft.semesters.filter(semester => !originalSemesters.includes(semester))
     : []
   const removableSemester = extraSemesters.filter(semester => !draft.courses.some(course => course.semester === semester)).at(-1)
-  const canReset = Boolean(originalSemesters &&
+  const canRemoveExtraOnReset = extraSemesters.some(semester =>
+    !draft.courses.some(course => course.semester === semester && lockedCourses?.has(course.id)),
+  )
+  const canReset = Boolean(originalSemesters && lockedCourses && canEdit &&
     draft.courses.every(course => course.originalSemester !== undefined) &&
-    (extraSemesters.length || draft.courses.some(course =>
-      course.semester !== course.originalSemester || course.hypothetical !== null,
+    (canRemoveExtraOnReset || draft.courses.some(course =>
+      (!lockedCourses.has(course.id) && course.semester !== course.originalSemester) || course.hypothetical !== null,
     )))
   const semesters = useMemo(() => draft.semesters.map(semester => ({
     id: semester,
@@ -54,6 +62,51 @@ export function SimulationEditor({ simulation, onSave, onClose }: SimulationEdit
     })),
   })), [draft.semesters, draft.courses])
 
+  const save = useCallback(() => {
+    if (!validName || !canSavePlan) return
+    if (lastSaved.current.draft === draft && lastSaved.current.name === trimmedName) return
+    const success = onSave({ ...draft, name: trimmedName })
+    setSaveFailed(!success)
+    if (success) {
+      lastSaved.current = { draft, name: trimmedName }
+      setHasSaved(true)
+    }
+  }, [draft, trimmedName, validName, canSavePlan, onSave])
+
+  useEffect(() => {
+    if (hasSaved) save()
+  }, [hasSaved, save])
+
+  function canMoveCourse(courseId: number) {
+    return canEdit && !lockedCourses?.has(courseId)
+  }
+
+  function checkChange(candidate: Simulation) {
+    const oldSeverity = new Map(planning.issues.map(issue => [issue.key, issue.severity]))
+    const issue = validatePlanning(candidate, pairs).issues.find(item =>
+      item.severity > (oldSeverity.get(item.key) ?? 0),
+    )
+    setMoveError(issue?.message ?? '')
+    return !issue
+  }
+
+  function moveCourse(courseId: number, semester: number) {
+    if (!editMode || !canMoveCourse(courseId)) return
+    setSelectedCourseId(courseId)
+    const course = draft.courses.find(item => item.id === courseId)
+    if (!course || course.semester === semester || !draft.semesters.includes(semester)) return
+    const destinationCredits = (planning.semesters.get(semester)?.credits ?? 0) + (course.credits ?? 0)
+    if (destinationCredits > MAX_CREDITS) {
+      setMoveError(`El semestre ${semester} tendría ${destinationCredits} créditos. El máximo es ${MAX_CREDITS}.`)
+      return
+    }
+    const candidate = {
+      ...draft,
+      courses: draft.courses.map(item => item.id === courseId ? { ...item, semester } : item),
+    }
+    if (checkChange(candidate)) record(() => candidate)
+  }
+
   function record(change: (previous: Simulation) => Simulation) {
     setHistory(({ past, present, future }) => {
       const next = change(present)
@@ -62,6 +115,8 @@ export function SimulationEditor({ simulation, onSave, onClose }: SimulationEdit
   }
 
   function undo() {
+    const target = history.past.at(-1)
+    if (!target || !checkChange(target)) return
     setHistory(({ past, present, future }) => {
       const previous = past.at(-1)
       return previous
@@ -71,6 +126,8 @@ export function SimulationEditor({ simulation, onSave, onClose }: SimulationEdit
   }
 
   function redo() {
+    const target = history.future[0]
+    if (!target || !checkChange(target)) return
     setHistory(({ past, present, future }) => {
       const next = future[0]
       return next
@@ -99,36 +156,53 @@ export function SimulationEditor({ simulation, onSave, onClose }: SimulationEdit
   }
 
   function reset() {
-    if (!canReset || !originalSemesters) return
-    record(previous => ({
-      ...previous,
-      semesters: [...originalSemesters],
-      courses: previous.courses.map(course => ({
-        ...course,
-        semester: course.originalSemester ?? course.semester,
-        hypothetical: null,
-      })),
+    if (!canReset || !originalSemesters || !lockedCourses) return
+    const courses = draft.courses.map(course => ({
+      ...course,
+      semester: lockedCourses.has(course.id) ? course.semester : course.originalSemester ?? course.semester,
+      hypothetical: null,
     }))
+    const occupied = new Set(courses.map(course => course.semester))
+    const candidate = {
+      ...draft,
+      semesters: draft.semesters.filter(semester => originalSemesters.includes(semester) || occupied.has(semester)),
+      courses,
+    }
+    if (checkChange(candidate)) record(() => candidate)
     setConfirmReset(false)
   }
 
   return <>
     <form className="simulation-editor" onSubmit={event => {
       event.preventDefault()
-      if (name.trim()) onSave({ ...draft, name: name.trim() })
+      save()
     }}>
       <div className="simulation-editor-header">
         <label>
           Nombre de la simulación
-          <input value={name} required maxLength={80} autoFocus={!simulation.name}
+          <input value={name} required maxLength={SIMULATION_NAME_LIMIT} autoFocus={!simulation.name}
+            aria-describedby="simulation-save-note"
             onChange={event => setName(event.target.value)} />
         </label>
         <div className="simulation-actions">
-          <button type="submit" disabled={!name.trim()}>Guardar simulación</button>
-          <button type="button" className="secondary" onClick={onClose}>Cancelar</button>
+          {(!hasSaved || saveFailed) && <button type="submit" disabled={!validName || !canSavePlan}>
+            {hasSaved ? 'Reintentar guardado' : 'Guardar simulación'}
+          </button>}
+          <button type="button" className="secondary" onClick={onClose}>{hasSaved ? 'Volver a simulaciones' : 'Cancelar'}</button>
         </div>
       </div>
-      {!originalSemesters && <p role="status">La malla original de este plan no está disponible. Puedes consultar el plan guardado.</p>}
+      <p id="simulation-save-note" role="status">
+        {hasCatalogData && !canSavePlan
+          ? 'Corrige los incumplimientos del plan para guardar los cambios.'
+          : !hasSaved
+          ? `Ponle un nombre de hasta ${SIMULATION_NAME_LIMIT} caracteres y pulsa «Guardar simulación» para conservar este plan. Los cambios siguientes se guardarán automáticamente.`
+          : validName
+            ? (saveFailed ? 'Hay cambios pendientes de guardar.' : 'Los cambios se guardan automáticamente.')
+            : 'Escribe un nombre para guardar los cambios pendientes.'}
+      </p>
+      {!originalSemesters && <p role="status">La malla original de este plan no está disponible.</p>}
+      {!hasCatalogData && <p role="alert">Faltan créditos del catálogo activo. Vuelve a abrir la simulación para habilitar los movimientos.</p>}
+      {lockedCourses === null && <p role="alert">No se pudo verificar qué materias están acreditadas. Vuelve a abrir la simulación para habilitar los movimientos.</p>}
       <div className="simulation-edit-tools">
         <div className="simulation-semester-actions" role="group" aria-label="Semestres">
           <button type="button" className="secondary" disabled={removableSemester === undefined}
@@ -147,14 +221,50 @@ export function SimulationEditor({ simulation, onSave, onClose }: SimulationEdit
           </button>
         </div>
       </div>
+      {(editMode || moveError || (failedAttempts ?? 0) >= 11 || (hasCatalogData && planning.issues.length > 0)) &&
+        <section className="simulation-move-controls" aria-label="Movimientos y avisos">
+        <h2>Movimientos y avisos</h2>
+        {(failedAttempts ?? 0) >= 11 && <p className="simulation-warning" role="status">
+          <strong>Límite de reprobaciones excedido.</strong> El historial oficial registra {failedAttempts} reprobaciones. El límite es 10.
+        </p>}
+        {editMode && (selectedCourse ? (canMoveCourse(selectedCourse.id)
+          ? <label>
+            Mover {selectedCourse.name} a otro semestre
+            <select value={selectedCourse.semester}
+              onChange={event => moveCourse(selectedCourse.id, Number(event.target.value))}>
+              {draft.semesters.map(semester => <option key={semester} value={semester}>
+                Semestre {semester} · {planning.semesters.get(semester)?.credits} créditos
+              </option>)}
+            </select>
+          </label>
+          : <p role="status">{selectedCourse.name} está acreditada y debe permanecer en su semestre.</p>)
+          : <p>Selecciona una materia para elegir su semestre o arrástrala en la malla.</p>)}
+        {moveError && <p className="simulation-blocked" role="alert"><strong>Cambio bloqueado.</strong> {moveError}</p>}
+        {hasCatalogData && planning.issues.length > 0 && <details open className="simulation-blocked">
+          <summary>Incumplimientos en este plan</summary>
+          <ul>{planning.issues.map(issue => <li key={issue.key}>{issue.message}</li>)}</ul>
+        </details>}
+        {editMode && planning.warnings.length > 0 && <p className="simulation-warning" role="status">
+          <strong>Menos de {MIN_CREDITS} créditos.</strong> Semestres {planning.warnings.join(', ')}.
+        </p>}
+        </section>}
       <div className="curriculum-page simulation-curriculum">
-        <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []} />
+        <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
+          onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
+          onMoveCourse={editMode ? moveCourse : undefined}
+          semesterSummary={hasCatalogData ? semester => `${planning.semesters.get(semester)?.credits} / ${MAX_CREDITS} créditos` : undefined}
+          toolbarStart={<div className="simulation-board-modes" role="group" aria-label="Modo de la malla">
+            <button type="button" aria-pressed={!editMode} onClick={() => { setEditMode(false); setMoveError('') }}>Explorar malla</button>
+            <button type="button" aria-pressed={editMode} disabled={!canEdit}
+              onClick={() => setEditMode(true)}>Mover materias</button>
+          </div>}
+        />
       </div>
     </form>
     {confirmReset && <SimulationDialog titleId="simulation-reset-title" onClose={() => setConfirmReset(false)}>
       <h2 id="simulation-reset-title">¿Restablecer la simulación?</h2>
-      <p>Las materias volverán a sus semestres originales. Se quitarán los semestres añadidos y las notas hipotéticas.</p>
-      <p>Se conservarán el nombre y las notas oficiales. Podés deshacer esta acción antes de guardar.</p>
+      <p>Las materias que puedes mover volverán a sus semestres originales. Se quitarán los semestres adicionales vacíos y las notas hipotéticas.</p>
+      <p>Puedes deshacer esta acción desde el editor.</p>
       <div className="simulation-actions">
         <button type="button" className="secondary" autoFocus onClick={() => setConfirmReset(false)}>Cancelar</button>
         <button type="button" onClick={reset}>Sí, restablecer</button>

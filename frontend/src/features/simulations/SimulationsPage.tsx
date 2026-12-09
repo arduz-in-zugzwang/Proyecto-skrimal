@@ -1,5 +1,5 @@
 import './simulations.css'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authenticatedGet } from '../../api/authenticated'
 import { readableError } from '../../api/client'
@@ -8,8 +8,18 @@ import { useAcademicContext } from '../../stores/academicContextStore'
 import { useAccess } from '../../stores/authStore'
 import { getActiveCurriculum } from '../curriculum/services/curriculumApi'
 import { SimulationEditor } from './SimulationEditor'
-import { SimulationGrid } from './SimulationGrid'
-import { createSimulation, readSimulations, restoreSimulationCurriculum, saveSimulation, simulationScope, type OfficialGrades, type Simulation } from './simulationStorage'
+import { SimulationGallery } from './SimulationGallery'
+import { accreditedCourses, createSimulation, deleteSimulations, readSimulations, restoreSimulationCurriculum, saveSimulation, simulationScope, type OfficialGrades, type Simulation } from './simulationStorage'
+
+async function getOfficialRecord(signal: AbortSignal) {
+  const record = await authenticatedGet<{ notas: OfficialGrades; reprobaciones: number }>(
+    endpoints.activeGrades + '?resumen=1', signal,
+  )
+  if (!record.notas || !Number.isInteger(record.reprobaciones)) {
+    throw new Error('El historial académico no incluye el resumen de reprobaciones.')
+  }
+  return record
+}
 
 function loadSaved(scope: string) {
   try {
@@ -26,7 +36,7 @@ function loadSaved(scope: string) {
 
 function SimulationWorkspace({ scope, career, code }: { scope: string; career: string; code: string }) {
   const [saved, setSaved] = useState(() => loadSaved(scope))
-  const [editing, setEditing] = useState<Simulation | null>(null)
+  const [editing, setEditing] = useState<{ simulation: Simulation; lockedCourses: ReadonlySet<number> | null; failedAttempts: number | null } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
@@ -49,15 +59,21 @@ function SimulationWorkspace({ scope, career, code }: { scope: string; career: s
     setError('')
     setLoading(true)
     try {
-      const [curriculum, grades] = await Promise.all([
+      const [curriculum, record] = await Promise.all([
         getActiveCurriculum(controller.signal),
-        authenticatedGet<OfficialGrades>(endpoints.activeGrades, controller.signal),
+        getOfficialRecord(controller.signal),
       ])
       if (!curriculum.semestres.some(semester => semester.materias.length)) {
         setError('La malla de esta carrera todavía no tiene materias cargadas.')
         return
       }
-      if (!controller.signal.aborted) setEditing(createSimulation(curriculum, grades))
+      if (!controller.signal.aborted) {
+        setEditing({
+          simulation: createSimulation(curriculum, record.notas),
+          lockedCourses: accreditedCourses(record.notas),
+          failedAttempts: record.reprobaciones,
+        })
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(readableError(err))
     } finally {
@@ -71,33 +87,66 @@ function SimulationWorkspace({ scope, career, code }: { scope: string; career: s
   async function openSimulation(simulation: Simulation) {
     if (pending.current) return
     setError('')
-    if (simulation.curriculum && simulation.courses.every(course => course.originalSemester !== undefined)) {
-      setEditing(simulation)
-      return
-    }
-
     const controller = new AbortController()
     pending.current = controller
     setLoading(true)
     try {
-      const curriculum = await getActiveCurriculum(controller.signal)
-      if (!controller.signal.aborted) setEditing(restoreSimulationCurriculum(simulation, curriculum))
-    } catch {
-      if (!controller.signal.aborted) setEditing(simulation)
+      const needsCurriculum = !simulation.curriculum ||
+        simulation.courses.some(course => course.originalSemester === undefined || course.credits === undefined)
+      const [curriculum, grades] = await Promise.allSettled([
+        needsCurriculum ? getActiveCurriculum(controller.signal) : Promise.resolve(null),
+        getOfficialRecord(controller.signal),
+      ])
+      if (!controller.signal.aborted) {
+        setEditing({
+          simulation: curriculum.status === 'fulfilled' && curriculum.value
+            ? restoreSimulationCurriculum(simulation, curriculum.value)
+            : simulation,
+          lockedCourses: grades.status === 'fulfilled' ? accreditedCourses(grades.value.notas) : null,
+          failedAttempts: grades.status === 'fulfilled' ? grades.value.reprobaciones : null,
+        })
+      }
     } finally {
       pending.current = null
       if (!controller.signal.aborted) setLoading(false)
     }
   }
 
-  function commit(simulation: Simulation) {
+  const commit = useCallback((simulation: Simulation) => {
     try {
       saveSimulation(scope, simulation)
       setSaved(loadSaved(scope))
-      setEditing(null)
       setError('')
+      return true
     } catch {
       setError('No se pudo guardar la simulación. Revisa el espacio y los permisos de almacenamiento del navegador.')
+      return false
+    }
+  }, [scope])
+
+  function rename(id: string, name: string) {
+    try {
+      const latest = readSimulations(scope).simulations.find(item => item.id === id)
+      if (latest) return commit({ ...latest, name })
+    } catch {
+      setError('No se pudo acceder a la simulación para renombrarla.')
+      return false
+    }
+    setError('La simulación ya no está disponible.')
+    setSaved(loadSaved(scope))
+    return false
+  }
+
+  function remove(ids: readonly string[]) {
+    try {
+      deleteSimulations(scope, ids)
+      setError('')
+      return true
+    } catch {
+      setError('No se pudieron eliminar todas las simulaciones seleccionadas.')
+      return false
+    } finally {
+      setSaved(loadSaved(scope))
     }
   }
 
@@ -108,22 +157,12 @@ function SimulationWorkspace({ scope, career, code }: { scope: string; career: s
     </div>
     {saved.error && <p role="alert">{saved.error}</p>}
     {error && <p role="alert">{error}</p>}
-    {editing ? <SimulationEditor key={editing.id} simulation={editing} onSave={commit}
-      onClose={() => { setEditing(null); setError('') }} /> : <>
-      {saved.available && !saved.simulations.length && <p>Todavía no tienes simulaciones guardadas.</p>}
-      <div className="simulation-gallery">
-        {saved.simulations.map(simulation => <button type="button" className="simulation-tile" key={simulation.id} disabled={loading}
-          onClick={() => void openSimulation(simulation)}>
-          <strong>{simulation.name}</strong>
-          <SimulationGrid simulation={simulation} />
-        </button>)}
-        <button type="button" className="simulation-tile simulation-create" disabled={loading || !saved.available}
-          onClick={() => void startSimulation()}>
-          <span aria-hidden="true">+</span>
-          <strong>{loading ? 'Cargando malla y notas…' : 'Nueva simulación'}</strong>
-        </button>
-      </div>
-    </>}
+    {editing ? <SimulationEditor key={editing.simulation.id} simulation={editing.simulation}
+      lockedCourses={editing.lockedCourses} failedAttempts={editing.failedAttempts} onSave={commit}
+      onClose={() => { setEditing(null); setError('') }} />
+      : <SimulationGallery simulations={saved.simulations} available={saved.available} loading={loading}
+        onCreate={() => void startSimulation()} onOpen={simulation => void openSimulation(simulation)}
+        onRename={rename} onDelete={remove} />}
   </section>
 }
 

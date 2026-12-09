@@ -5,9 +5,11 @@ urlpatterns = []
 
 if settings.JWT_AVAILABLE:
     from .import_views import ImportView, VerifyImportView
+    from .views import ActiveGradesView
 
-    # Extensión del navegador: importación de notas leídas en UPBnet.
     urlpatterns += [
+        path('academic-records/grades/active/', ActiveGradesView.as_view()),
+        # Extensión del navegador: importación de notas leídas en UPBnet.
         path('academic-records/import/verify/', VerifyImportView.as_view()),
         path('academic-records/import/', ImportView.as_view()),
     ]

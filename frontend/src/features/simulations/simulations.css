@@ -1,0 +1,107 @@
+.simulations-page {
+  background: #d8dfe3;
+  border: 1px solid #c3cdd1;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.simulations-heading,
+.simulation-editor-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+  margin-block-end: 1.25rem;
+}
+
+.simulations-heading h1,
+.simulations-heading p { margin: 0; }
+.simulations-heading h1 { font-family: ui-monospace, monospace; text-transform: uppercase; }
+
+.simulation-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.simulation-tile {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: .65rem;
+  min-width: 0;
+  min-height: 10rem;
+  margin: 0;
+  padding: .85rem;
+  border: 1px solid #9aaab2;
+  border-radius: .3rem;
+  background: white;
+  color: #171719;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.simulation-tile:hover:not(:disabled) { border-color: #253d49; }
+.simulation-tile strong { font-family: ui-monospace, monospace; }
+.simulation-create { place-content: center; grid-template-rows: auto auto; text-align: center; border-style: dashed; }
+.simulation-create span { font-size: 1.8rem; line-height: 1; }
+
+.simulation-preview {
+  display: grid;
+  align-items: start;
+  gap: .25rem;
+  grid-template-columns: repeat(var(--semesters), minmax(0, 1fr));
+  background: #f1f4f5;
+  padding: .6rem;
+  border-radius: .2rem;
+}
+
+.simulation-column { display: grid; min-width: 0; gap: .25rem; }
+.simulation-cell { display: block; height: .55rem; border-radius: .08rem; }
+.simulation-cell.has-grade { border: 1px solid #263238; }
+
+.simulation-editor-header input { background: white; }
+.simulation-actions button { margin: 0 .4rem 0 0; }
+
+.simulation-curriculum.curriculum-page { padding: 0; }
+.simulation-edit-tools,
+.simulation-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.simulation-edit-tools {
+  justify-content: space-between;
+  margin-block-end: .75rem;
+}
+
+.simulation-semester-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .25rem;
+  border: 1px solid #9aaab2;
+  border-radius: .4rem;
+  background: #f5f7f8;
+}
+
+.simulation-semester-actions button,
+.simulation-history-actions button { margin: 0; border-radius: .3rem; }
+.simulation-semester-actions button { min-width: 2.75rem; min-height: 2.75rem; padding: .25rem .5rem; font-size: 1.15rem; }
+
+.simulation-reset-dialog {
+  margin: auto;
+  max-width: min(100% - 2rem, 26rem);
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid #9aaab2;
+  border-radius: .45rem;
+  background: white;
+  color: #171719;
+}
+
+.simulation-reset-dialog::backdrop { background: rgb(15 23 32 / .5); }
+.simulation-reset-dialog h2 { font: 700 1.2rem ui-monospace, monospace; }
+.simulation-reset-dialog .simulation-actions { margin-top: 1rem; }

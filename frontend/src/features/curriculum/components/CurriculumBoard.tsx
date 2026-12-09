@@ -12,11 +12,12 @@ import {
 } from 'react'
 import type { CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
-import { CourseCard } from './CourseCard'
+import { CourseCard, type BoardCourse } from './CourseCard'
 
 interface CurriculumBoardProps {
-  semesters: CurriculumSemester[]
+  semesters: (Omit<CurriculumSemester, 'materias'> & { materias: BoardCourse[] })[]
   prerequisites: CurriculumPrerequisite[]
+  onSelectCourse?: (courseId: number) => void
 }
 
 interface Rect {
@@ -191,8 +192,6 @@ function findOrthogonalPath(
   const startY = Math.round((start.y - GRID_SIZE / 2) / GRID_SIZE)
   const endX = Math.floor((end.x - GRID_SIZE / 2) / GRID_SIZE)
   const endY = Math.round((end.y - GRID_SIZE / 2) / GRID_SIZE)
-
-  if (startX > endX) return null
 
   const startCell = cellKey(startX, startY)
   const endCell = cellKey(endX, endY)
@@ -412,7 +411,7 @@ function createRoutes(
     const targetId = prerequisite.materia_dependiente_id
     const source = cardRects.get(sourceId)
     const target = cardRects.get(targetId)
-    if (!source || !target || source.left >= target.left) continue
+    if (!source || !target || sourceId === targetId) continue
 
     const sourceItems = outgoing.get(sourceId) ?? []
     const targetItems = incoming.get(targetId) ?? []
@@ -500,7 +499,7 @@ function createRoutes(
   return routes
 }
 
-export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardProps) {
+export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: CurriculumBoardProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const cardElements = useRef(new Map<number, HTMLButtonElement>())
@@ -823,7 +822,10 @@ export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardPro
                     key={course.id}
                     course={course}
                     selected={selectedCourseId === course.id}
-                    onSelect={setSelectedCourseId}
+                    onSelect={courseId => {
+                      setSelectedCourseId(courseId)
+                      onSelectCourse?.(courseId)
+                    }}
                     registerElement={registerElement}
                   />)}
                 </div>

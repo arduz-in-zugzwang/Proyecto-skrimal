@@ -6,6 +6,7 @@ import { LoginPage } from '../features/auth/pages/LoginPage'
 import { HomePage } from '../features/home/pages/HomePage'
 import { SwitchCareerPage } from '../features/profile/pages/SwitchCareerPage'
 import { CurriculumPage } from '../features/curriculum/pages/CurriculumPage'
+import { SimulationsPage } from '../features/simulations/SimulationsPage'
 import { ProtectedRoute } from './ProtectedRoute'
 
 export function AppRoutes() {
@@ -13,6 +14,7 @@ export function AppRoutes() {
     <Route element={<AuthLayout />}><Route path="/registro" element={<RegisterPage />} /><Route path="/acceso" element={<LoginPage />} /></Route>
     <Route element={<ProtectedRoute />}><Route element={<MainLayout />}>
       <Route path="/inicio" element={<HomePage />} /><Route path="/mi-carrera" element={<CurriculumPage />} /><Route path="/perfil/carreras" element={<SwitchCareerPage />} />
+      <Route path="/mi-carrera/simulaciones" element={<SimulationsPage />} />
     </Route></Route>
     <Route path="*" element={<Navigate to="/acceso" replace />} />
   </Routes>

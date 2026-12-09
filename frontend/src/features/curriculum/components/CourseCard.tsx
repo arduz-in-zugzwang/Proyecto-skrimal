@@ -2,8 +2,12 @@ import type { CSSProperties, RefCallback } from 'react'
 import type { CurriculumCourse } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 
+export type BoardCourse = Pick<CurriculumCourse, 'id' | 'nombre' | 'codigo'> & {
+  area: Pick<CurriculumCourse['area'], 'nombre'> & Partial<Pick<CurriculumCourse['area'], 'id'>>
+}
+
 interface CourseCardProps {
-  course: CurriculumCourse
+  course: BoardCourse
   selected: boolean
   onSelect: (courseId: number) => void
   registerElement: (courseId: number, element: HTMLButtonElement | null) => void

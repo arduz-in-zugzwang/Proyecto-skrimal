@@ -1,4 +1,5 @@
 import '../styles/curriculum.css'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { readableError } from '../../../api/client'
 import { useAcademicContext } from '../../../stores/academicContextStore'
@@ -36,12 +37,10 @@ export function CurriculumPage() {
         semesters={curriculum.data.semestres}
         prerequisites={curriculum.data.prerrequisitos}
       />
-
-      <div className="curriculum-bottom-action">
-        <button type="button" className="curriculum-future-action" disabled title="Disponible en una próxima etapa">
-          Ver simulaciones
-        </button>
-      </div>
     </>}
+
+    {context && <div className="curriculum-bottom-action">
+      <Link className="curriculum-future-action curriculum-simulations-link" to="/mi-carrera/simulaciones">Ver simulaciones</Link>
+    </div>}
   </section>
 }

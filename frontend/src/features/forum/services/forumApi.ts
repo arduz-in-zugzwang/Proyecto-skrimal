@@ -1,0 +1,21 @@
+import { authenticatedGet } from '../../../api/authenticated'
+import { endpoints } from '../../../api/endpoints'
+import type { ForumPost, ForumPostDetail } from '../../../types/forum'
+
+export function getForumPosts(courseName: string, signal: AbortSignal) {
+  const query = courseName ? '?materia=' + encodeURIComponent(courseName) : ''
+  return authenticatedGet<ForumPost[]>(endpoints.forumPosts + query, signal)
+}
+
+export function getForumPost(id: string, signal: AbortSignal) {
+  return authenticatedGet<ForumPostDetail>(endpoints.forumPosts + id + '/', signal)
+}
+
+const dateFormat = new Intl.DateTimeFormat('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })
+const timeFormat = new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** '2026-11-25T18:55:00Z' -> 'Publicado el 25 de noviembre de 2026 a las 14:55' */
+export function publishedOn(value: string) {
+  const date = new Date(value)
+  return `Publicado el ${dateFormat.format(date)} a las ${timeFormat.format(date)}`
+}

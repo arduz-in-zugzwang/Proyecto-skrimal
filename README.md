@@ -251,8 +251,47 @@ Prefijo común: `/api/v1/`.
 | POST | `auth/active-code/` | Cambiar trayectoria activa |
 | POST | `auth/logout/` | Cerrar el acceso actual |
 
-Consultar los serializers, vistas y servicios de `backend/apps/accounts/` para los contratos completos. La extensión académica aún requiere adaptar su autenticación de `Token` a `Bearer` y coordinar los formatos de respuesta y renovación.
+Consultar los serializers, vistas y servicios de `backend/apps/accounts/` para los contratos completos.
 
+### PB-14 — Catálogo de solo lectura en Django Admin
+
+Todo el catálogo (áreas, carreras, mallas, semestres, materias y prerrequisitos) es solo de consulta en Django Admin. No se puede añadir, editar ni eliminar, y el servidor responde 403 aunque se fuerce la petición. El catálogo se carga únicamente con comandos de precarga o fixtures. Al abrir una malla se muestra la tabla por semestre con código, materia, créditos, prerrequisitos y materias sucesoras.
+
+### PB-15 — Gestión de cuentas y anuncios
+
+- **Cuentas:** en Users, las acciones *Desactivar* y *Reactivar las cuentas seleccionadas* piden un motivo obligatorio. Al desactivar se cierran todas las sesiones de esa persona. Un administrador no puede desactivar su propia cuenta.
+- **Anuncios:** la sección *Anuncios* permite crear, publicar u ocultar y eliminar anuncios generales o de una materia. El remitente es el administrador que lo crea. Los estudiantes solo ven los anuncios publicados: los generales y los de materias que cursan en el período vigente.
+- **Auditoría:** cada acción queda registrada en Audits con actor, fecha, motivo, origen y los campos cambiados.
+- Se considera administrador a un usuario con `is_staff`.
+- La pantalla de anuncios en React queda pendiente; ya existe la ruta de la API.
+
+### Extensión del navegador
+
+El login web rechaza a la extensión por seguridad (cookie y verificación de origen), por eso la extensión usa rutas propias. Devuelven `access` y `refresh` en el cuerpo de la respuesta, sin cookies, y la extensión envía `Authorization: Bearer <access_token>`.
+
+La importación verifica que las notas sean de la misma persona (por nombre) y de la carrera del código activo (al menos 60 % de coincidencia con la malla). Guarda períodos, inscripciones con número de intento, notas y faltas sin duplicar, y registra la sincronización en Audits con origen `extension`. Decisiones: nota de aprobación 60; se importan también verano e invierno; N3P y F3P no se guardan porque no existe campo en `notas`.
+
+### Rutas de anuncios y extensión
+
+| Método | Ruta relativa | Responsabilidad |
+|---|---|---|
+| GET | `announcements/` | Anuncios visibles para el estudiante |
+| POST | `auth/extension/login/` | Iniciar sesión desde la extensión |
+| POST | `auth/extension/refresh/` | Renovar el acceso de la extensión |
+| POST | `auth/extension/logout/` | Cerrar la sesión de la extensión |
+| POST | `academic-records/import/verify/` | Verificar persona y carrera antes de importar |
+| POST | `academic-records/import/` | Guardar las notas importadas |
+
+### Probar PB-14 y PB-15 en Django Admin
+
+Después de `seed_pb_accounts`, cargar una malla de prueba y crear un administrador local (contraseña solo de prueba):
+
+```powershell
+.\.venv\Scripts\python.exe backend\manage.py shell -c "from apps.catalog.models import *; a,_=AcademicArea.objects.get_or_create(name='Area demo'); m=Curriculum.objects.get(career__name__endswith='Sistemas'); data=[(1,'DEMO101','Programacion I',4,[]),(1,'DEMO102','Calculo I',4,[]),(2,'DEMO201','Programacion II',4,['DEMO101']),(2,'DEMO202','Calculo II',4,['DEMO102']),(3,'DEMO301','Estructuras de datos',5,['DEMO201','DEMO202'])]; mc={c:CurriculumCourse.objects.get_or_create(course=Course.objects.get_or_create(code=c,defaults={'name':n,'credits':cr,'academic_area':a})[0],semester=CurriculumSemester.objects.get_or_create(curriculum=m,number=s)[0])[0] for s,c,n,cr,p in data}; [Prerequisite.objects.get_or_create(curriculum_course=mc[c],predecessor=mc[q]) for s,c,n,cr,p in data for q in p]; print('Catalogo demo listo')"
+.\.venv\Scripts\python.exe backend\manage.py shell -c "from apps.accounts.models import Role, User; r,_=Role.objects.get_or_create(name='Administrador'); User.objects.create_superuser(ci='9000001', full_name='Administrador', role=r, password='Cambia-esta-clave-1')"
+```
+
+Entrar a `http://127.0.0.1:8000/admin/` con CI `9000001`.
 ## 5. Pruebas y verificaciones
 
 ### Backend (desde la raíz)
@@ -260,7 +299,7 @@ Consultar los serializers, vistas y servicios de `backend/apps/accounts/` para l
 **Windows (PowerShell)**
 
 ```powershell
-.\.venv\Scripts\python.exe backend\manage.py test apps.accounts -v 2
+.\.venv\Scripts\python.exe backend\manage.py test apps -v 2
 .\.venv\Scripts\python.exe backend\manage.py check
 .\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run
 ```
@@ -268,7 +307,7 @@ Consultar los serializers, vistas y servicios de `backend/apps/accounts/` para l
 **Linux (Bash)**
 
 ```bash
-.venv/bin/python backend/manage.py test apps.accounts -v 2
+.venv/bin/python backend/manage.py test apps -v 2
 .venv/bin/python backend/manage.py check
 .venv/bin/python backend/manage.py makemigrations --check --dry-run
 ```
@@ -289,7 +328,7 @@ La instalación de Chromium se realiza inicialmente o cuando Playwright requiere
 
 | Comprobación | Resultado local |
 |---|---|
-| Backend sobre PostgreSQL | 16 pruebas aprobadas, ninguna omitida |
+| Backend sobre PostgreSQL | 26 pruebas aprobadas (16 + 10 de PB-14, PB-15 y extensión), ninguna omitida  |
 | Playwright | 3 pruebas aprobadas |
 | TypeScript y build de Vite | Correctos |
 | Consistencia de migraciones | Sin cambios pendientes en modelos |

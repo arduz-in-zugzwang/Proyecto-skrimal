@@ -1,0 +1,116 @@
+import { z } from 'zod'
+import type { AcademicContext } from '../../types/academic'
+import type { ActiveCurriculum } from '../../types/curriculum'
+
+const grade = z.number().int().min(0).max(100).nullable()
+const officialGrades = z.object({
+  primer_parcial: grade,
+  segundo_parcial: grade,
+  examen_final: grade,
+  nota_final: grade,
+})
+const simulationSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1).max(80),
+  createdAt: z.string(),
+  semesters: z.array(z.number().int().positive()),
+  curriculum: z.object({
+    originalSemesters: z.array(z.number().int().positive()),
+    prerequisites: z.array(z.object({
+      id: z.number(),
+      materia_predecesora_id: z.number(),
+      materia_dependiente_id: z.number(),
+    })),
+  }).optional(),
+  courses: z.array(z.object({
+    id: z.number(),
+    code: z.string(),
+    name: z.string(),
+    area: z.string(),
+    semester: z.number().int().positive(),
+    originalSemester: z.number().int().positive().optional(),
+    official: officialGrades.nullable(),
+    hypothetical: grade,
+  })),
+})
+
+export type Simulation = z.infer<typeof simulationSchema>
+export type OfficialGrades = Record<number, z.infer<typeof officialGrades> | undefined>
+
+export function simulationScope(accountId: number, context: AcademicContext) {
+  return 'skrimal:simulations:v1:' + JSON.stringify([accountId, context.codigo, context.carrera]) + ':'
+}
+
+export function readSimulations(scope: string) {
+  const simulations: Simulation[] = []
+  let invalid = false
+  for (const key of Object.keys(window.localStorage)) {
+    if (!key.startsWith(scope)) continue
+    const raw = window.localStorage.getItem(key)
+    if (raw === null) continue
+    try {
+      const simulation = simulationSchema.parse(JSON.parse(raw))
+      if (key !== scope + simulation.id) throw new Error('Identificador de simulación inválido.')
+      simulations.push(simulation)
+    } catch {
+      invalid = true
+    }
+  }
+  return { simulations: simulations.sort((a, b) => a.createdAt.localeCompare(b.createdAt)), invalid }
+}
+
+export function saveSimulation(scope: string, simulation: Simulation) {
+  const validated = simulationSchema.parse(simulation)
+  window.localStorage.setItem(scope + validated.id, JSON.stringify(validated))
+}
+
+function snapshotCurriculum(curriculum: ActiveCurriculum) {
+  return {
+    originalSemesters: curriculum.semestres.map(semester => semester.numero),
+    prerequisites: curriculum.prerrequisitos,
+  }
+}
+
+export function restoreSimulationCurriculum(simulation: Simulation, curriculum: ActiveCurriculum): Simulation {
+  const original = snapshotCurriculum(curriculum)
+  const originalCourses = new Map(curriculum.semestres.flatMap(semester =>
+    semester.materias.map(course => [course.id, { code: course.codigo, semester: semester.numero }] as const),
+  ))
+  const savedSemesters = simulation.curriculum?.originalSemesters
+  // Las simulaciones antiguas conservan la posición editada, pero no la malla de origen.
+  if (simulation.courses.length !== originalCourses.size ||
+      simulation.courses.some(course => originalCourses.get(course.id)?.code !== course.code) ||
+      !original.originalSemesters.every(semester => simulation.semesters.includes(semester)) ||
+      (savedSemesters && (savedSemesters.length !== original.originalSemesters.length ||
+        !savedSemesters.every(semester => original.originalSemesters.includes(semester))))) {
+    return simulation
+  }
+  return {
+    ...simulation,
+    curriculum: simulation.curriculum ?? original,
+    courses: simulation.courses.map(course => ({
+      ...course,
+      originalSemester: course.originalSemester ?? originalCourses.get(course.id)?.semester,
+    })),
+  }
+}
+
+export function createSimulation(curriculum: ActiveCurriculum, grades: OfficialGrades): Simulation {
+  return {
+    id: crypto.randomUUID(),
+    name: '',
+    createdAt: new Date().toISOString(),
+    semesters: curriculum.semestres.map(semester => semester.numero),
+    curriculum: snapshotCurriculum(curriculum),
+    courses: curriculum.semestres.flatMap(semester => semester.materias.map(course => ({
+      id: course.id,
+      code: course.codigo,
+      name: course.nombre,
+      area: course.area.nombre,
+      semester: semester.numero,
+      originalSemester: semester.numero,
+      official: grades[course.id] ?? null,
+      hypothetical: null,
+    }))),
+  }
+}

@@ -1,0 +1,28 @@
+.main-masthead { gap: 1.5rem; min-height: 3.8rem; }
+.masthead-brand { color: #fff; text-decoration: none; font-size: 1.45rem; font-weight: 900; letter-spacing: .08em; }
+.masthead-navigation { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.8rem); margin-left: auto; }
+.masthead-link { color: #fff; text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; }
+.masthead-link.is-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .45rem; }
+.masthead-placeholder { opacity: .65; cursor: default; }
+.masthead-notifications, .masthead-profile { margin: 0; padding: .3rem .5rem; border: 0; background: transparent; color: #fff; font-size: 1.35rem; }
+.masthead-notifications:disabled { opacity: .75; cursor: not-allowed; }
+.masthead-profile { min-width: 2.4rem; min-height: 2.4rem; border-radius: 50%; background: #f3f0e8; color: #222; }
+
+@media (max-width: 700px) {
+  .main-masthead { flex-wrap: wrap; gap: .65rem; }
+  .masthead-navigation { order: 3; width: 100%; justify-content: space-between; margin: 0; }
+  .masthead-brand { margin-right: auto; }
+}
+
+.curriculum-top-title {
+  padding: .25rem .5rem .45rem;
+  background-color: #fff;
+  background-image: radial-gradient(#e7e7e7 .75px, transparent .75px);
+  background-size: 17px 17px;
+  color: #171717;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+}

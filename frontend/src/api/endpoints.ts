@@ -8,4 +8,6 @@ export const endpoints = {
   activeCode: '/auth/active-code/',
   me: '/auth/me/',
   csrf: '/auth/csrf/',
+  activeGrades: '/academic-records/grades/active/',
+  curriculum: '/curriculum/active/',
 } as const

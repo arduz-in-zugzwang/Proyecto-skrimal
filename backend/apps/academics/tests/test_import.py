@@ -83,3 +83,33 @@ class ImportGradesTests(TestCase):
         self.assertEqual(self.send(code='00101').status_code, 403)
         self.assertEqual(APIClient().post('/api/v1/academic-records/import/', {}, format='json').status_code, 401)
         self.assertFalse(CourseEnrollment.objects.exists())
+
+    def test_reads_only_active_grades_and_returns_import_updates(self):
+        url = '/api/v1/academic-records/grades/active/'
+        self.assertEqual(APIClient().get(url).status_code, 401)
+        self.assertEqual(self.api.get(url).json(), {})
+
+        self.assertEqual(self.send().status_code, 200)
+        course = CurriculumCourse.objects.get(course__name='Algorítmica I')
+        response = self.api.get(url)
+        self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertEqual(response.json()[str(course.pk)]['nota_final'], 69)
+
+        # El cliente no puede escoger el dueño de las notas mediante parámetros.
+        self.assertEqual(self.api.get(url, {'codigo': '00202'}).json(), response.json())
+        other = APIClient()
+        login = other.post('/api/v1/auth/extension/login/', {
+            'codigo': '00202', 'password': PASSWORD,
+        }, format='json')
+        other.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
+        self.assertEqual(other.get(url).json(), {})
+
+        terms = [{'gestion': 'SEGUNDO2026', 'materias': [subject('ALGORÍTMICA I', 86, n1p=0)]}]
+        updated = self.api.post('/api/v1/academic-records/import/', {
+            'codigo_estudiante': '00201', 'estudiante_en_pagina': NAME, 'gestiones': terms,
+        }, format='json')
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(CourseEnrollment.objects.filter(curriculum_course=course).count(), 2)
+        self.assertEqual(self.api.get(url).json()[str(course.pk)], {
+            'primer_parcial': 0, 'segundo_parcial': 85, 'examen_final': 90, 'nota_final': 86,
+        })

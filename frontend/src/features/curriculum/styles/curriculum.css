@@ -293,6 +293,13 @@
   font-size: 1rem;
 }
 
+.curriculum-page .curriculum-bottom-action .curriculum-simulations-link {
+  background: #222;
+  color: #fff;
+  text-align: center;
+  text-decoration: none;
+}
+
 .curriculum-page .curriculum-status,
 .curriculum-empty {
   padding: 1rem;

@@ -6,10 +6,13 @@ import { getAccess } from '../stores/authStore'
 // Las lecturas pertenecen a la cuenta y trayectoria que las inició.
 export async function authenticatedGet<T>(path: string, signal: AbortSignal): Promise<T> {
   const user = getAccess()?.usuario.id
-  const code = getAcademicContext()?.codigo
+  const context = getAcademicContext()
   const current = () => {
     const session = getAccess()
-    if (!session || session.usuario.id !== user || getAcademicContext()?.codigo !== code || signal.aborted) {
+    const active = getAcademicContext()
+    if (!session || session.usuario.id !== user || signal.aborted ||
+        active?.codigo !== context?.codigo || active?.carrera !== context?.carrera ||
+        active?.id_malla !== context?.id_malla) {
       throw new DOMException('La consulta ha cambiado de contexto.', 'AbortError')
     }
     return session.access

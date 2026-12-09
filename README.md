@@ -299,7 +299,7 @@ Entrar a `http://127.0.0.1:8000/admin/` con CI `9000001`.
 **Windows (PowerShell)**
 
 ```powershell
-.\.venv\Scripts\python.exe backend\manage.py .\.venv\Scripts\python.exe backend\manage.py test apps -v 2
+.\.venv\Scripts\python.exe backend\manage.py test apps -v 2
 .\.venv\Scripts\python.exe backend\manage.py check
 .\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run
 ```
@@ -307,7 +307,7 @@ Entrar a `http://127.0.0.1:8000/admin/` con CI `9000001`.
 **Linux (Bash)**
 
 ```bash
-.venv/bin/python backend/manage.py test .venv/bin/python backend/manage.py test apps -v 2
+.venv/bin/python backend/manage.py test apps -v 2
 .venv/bin/python backend/manage.py check
 .venv/bin/python backend/manage.py makemigrations --check --dry-run
 ```

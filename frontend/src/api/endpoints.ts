@@ -10,4 +10,5 @@ export const endpoints = {
   csrf: '/auth/csrf/',
   activeGrades: '/academic-records/grades/active/',
   curriculum: '/curriculum/active/',
+  forumPosts: '/forum/posts/',
 } as const

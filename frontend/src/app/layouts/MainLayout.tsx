@@ -12,11 +12,12 @@ export function MainLayout() {
   const location = useLocation()
   return <>
     {location.pathname === '/mi-carrera' && <div className="curriculum-top-title">MI CARRERA</div>}
+    {location.pathname.startsWith('/foro') && <div className="curriculum-top-title">FORO</div>}
     <header className="masthead main-masthead">
       <Link to="/inicio" className="masthead-brand">SKRIMAL</Link>
       <nav className="masthead-navigation" aria-label="Navegación principal">
         <NavLink to="/mi-carrera" className={({ isActive }) => isActive ? 'masthead-link is-active' : 'masthead-link'}>Mi Carrera</NavLink>
-        <span className="masthead-link masthead-placeholder" aria-disabled="true">Foro</span>
+        <NavLink to="/foro" className={({ isActive }) => isActive ? 'masthead-link is-active' : 'masthead-link'}>Foro</NavLink>
         <button type="button" className="masthead-notifications" aria-label="Notificaciones próximamente" disabled>🔔</button>
       </nav>
       <button className="masthead-profile" aria-label="Abrir menú de perfil" aria-expanded={open} onClick={() => setOpen(!open)}>◉</button>

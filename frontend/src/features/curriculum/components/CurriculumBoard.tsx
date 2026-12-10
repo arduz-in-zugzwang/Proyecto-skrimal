@@ -21,7 +21,7 @@ interface CurriculumBoardProps {
   canDragCourse?: (courseId: number) => boolean
   onMoveCourse?: (courseId: number, semester: number) => void
   toolbarStart?: ReactNode
-  semesterSummary?: (semester: number) => string
+  semesterSummary?: (semester: number) => ReactNode
 }
 
 interface Rect {

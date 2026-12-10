@@ -3,7 +3,7 @@ import { CurriculumBoard } from '../curriculum/components/CurriculumBoard'
 import '../curriculum/styles/curriculum.css'
 import { SIMULATION_NAME_LIMIT, type Simulation } from './simulationStorage'
 import { SimulationDialog } from './SimulationDialog'
-import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning } from './simulationValidation'
+import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning, type PlanningIssue } from './simulationValidation'
 
 interface SimulationEditorProps {
   simulation: Simulation
@@ -27,7 +27,7 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
   const [editMode, setEditMode] = useState(false)
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [moveError, setMoveError] = useState('')
+  const [blockedIssues, setBlockedIssues] = useState<PlanningIssue[]>([])
   const draft = history.present
   const pairs = useMemo(() => prerequisitePairs(draft.curriculum?.prerequisites ?? []), [draft.curriculum])
   const planning = useMemo(() => validatePlanning(draft, pairs), [draft, pairs])
@@ -81,13 +81,13 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
     return canEdit && !lockedCourses?.has(courseId)
   }
 
-  function checkChange(candidate: Simulation) {
+  function checkChange(candidate: Simulation, destination?: number) {
     const oldSeverity = new Map(planning.issues.map(issue => [issue.key, issue.severity]))
-    const issue = validatePlanning(candidate, pairs).issues.find(item =>
-      item.severity > (oldSeverity.get(item.key) ?? 0),
+    const issues = validatePlanning(candidate, pairs).issues.filter(item =>
+      item.key === `credits:${destination}` || item.severity > (oldSeverity.get(item.key) ?? 0),
     )
-    setMoveError(issue?.message ?? '')
-    return !issue
+    setBlockedIssues(issues)
+    return issues.length === 0
   }
 
   function moveCourse(courseId: number, semester: number) {
@@ -95,16 +95,11 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
     setSelectedCourseId(courseId)
     const course = draft.courses.find(item => item.id === courseId)
     if (!course || course.semester === semester || !draft.semesters.includes(semester)) return
-    const destinationCredits = (planning.semesters.get(semester)?.credits ?? 0) + (course.credits ?? 0)
-    if (destinationCredits > MAX_CREDITS) {
-      setMoveError(`El semestre ${semester} tendría ${destinationCredits} créditos. El máximo es ${MAX_CREDITS}.`)
-      return
-    }
     const candidate = {
       ...draft,
       courses: draft.courses.map(item => item.id === courseId ? { ...item, semester } : item),
     }
-    if (checkChange(candidate)) record(() => candidate)
+    if (checkChange(candidate, semester)) record(() => candidate)
   }
 
   function record(change: (previous: Simulation) => Simulation) {
@@ -137,6 +132,7 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
   }
 
   function addSemester() {
+    setBlockedIssues([])
     record(previous => {
       const semesters = new Set(previous.semesters)
       let next = Math.max(0, ...(previous.curriculum?.originalSemesters ?? previous.semesters)) + 1
@@ -146,6 +142,7 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
   }
 
   function removeSemester(semester: number) {
+    setBlockedIssues([])
     record(previous => {
       const original = previous.curriculum?.originalSemesters
       if (!original || original.includes(semester) || previous.courses.some(course => course.semester === semester)) {
@@ -221,7 +218,8 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
           </button>
         </div>
       </div>
-      {(editMode || moveError || (failedAttempts ?? 0) >= 11 || (hasCatalogData && planning.issues.length > 0)) &&
+      {(editMode || blockedIssues.length > 0 || (failedAttempts ?? 0) >= 11 ||
+        (hasCatalogData && (planning.issues.length > 0 || planning.underMinimum.size > 0))) &&
         <section className="simulation-move-controls" aria-label="Movimientos y avisos">
         <h2>Movimientos y avisos</h2>
         {(failedAttempts ?? 0) >= 11 && <p className="simulation-warning" role="status">
@@ -239,22 +237,36 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
           </label>
           : <p role="status">{selectedCourse.name} está acreditada y debe permanecer en su semestre.</p>)
           : <p>Selecciona una materia para elegir su semestre o arrástrala en la malla.</p>)}
-        {moveError && <p className="simulation-blocked" role="alert"><strong>Cambio bloqueado.</strong> {moveError}</p>}
+        {blockedIssues.length > 0 && <div className="simulation-blocked" role="alert">
+          <p><strong>Cambio bloqueado.</strong> Se conservó la distribución anterior.</p>
+          <ul>{blockedIssues.map(issue => <li key={issue.key}>{issue.message}</li>)}</ul>
+        </div>}
         {hasCatalogData && planning.issues.length > 0 && <details open className="simulation-blocked">
           <summary>Incumplimientos en este plan</summary>
           <ul>{planning.issues.map(issue => <li key={issue.key}>{issue.message}</li>)}</ul>
         </details>}
-        {editMode && planning.warnings.length > 0 && <p className="simulation-warning" role="status">
-          <strong>Menos de {MIN_CREDITS} créditos.</strong> Semestres {planning.warnings.join(', ')}.
+        {hasCatalogData && planning.underMinimum.size > 0 && <p className="simulation-warning" role="status">
+          <strong>Menos de {MIN_CREDITS} créditos.</strong>{' '}
+          {planning.underMinimum.size === 1 ? 'Semestre' : 'Semestres'} {[...planning.underMinimum].join(', ')}.
+          Puedes mover materias y guardar con este aviso.
         </p>}
         </section>}
       <div className="curriculum-page simulation-curriculum">
         <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
           onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
           onMoveCourse={editMode ? moveCourse : undefined}
-          semesterSummary={hasCatalogData ? semester => `${planning.semesters.get(semester)?.credits} / ${MAX_CREDITS} créditos` : undefined}
+          semesterSummary={hasCatalogData ? semester => {
+            const credits = planning.semesters.get(semester)?.credits ?? 0
+            const missing = MIN_CREDITS - credits
+            return <>
+              {credits} / {MAX_CREDITS} créditos
+              {planning.underMinimum.has(semester) && <span className="simulation-semester-warning">
+                {missing === 1 ? 'Falta 1 crédito para llegar al mínimo' : `Faltan ${missing} créditos para llegar al mínimo`}
+              </span>}
+            </>
+          } : undefined}
           toolbarStart={<div className="simulation-board-modes" role="group" aria-label="Modo de la malla">
-            <button type="button" aria-pressed={!editMode} onClick={() => { setEditMode(false); setMoveError('') }}>Explorar malla</button>
+            <button type="button" aria-pressed={!editMode} onClick={() => { setEditMode(false); setBlockedIssues([]) }}>Explorar malla</button>
             <button type="button" aria-pressed={editMode} disabled={!canEdit}
               onClick={() => setEditMode(true)}>Mover materias</button>
           </div>}

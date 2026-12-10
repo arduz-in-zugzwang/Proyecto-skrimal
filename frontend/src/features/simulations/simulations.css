@@ -169,6 +169,16 @@
   font-size: .72rem;
   text-align: center;
 }
+.simulation-semester-warning {
+  display: block;
+  width: fit-content;
+  margin: .2rem auto 0;
+  padding: .1rem .35rem;
+  border-radius: .25rem;
+  background: #fff4d5;
+  color: #603900;
+  font-weight: 600;
+}
 .simulation-curriculum.curriculum-page .curriculum-board-viewport .course-card[draggable="true"] {
   -webkit-user-drag: element !important;
   cursor: grab;

@@ -210,7 +210,7 @@ test('bloquea prerrequisitos invertidos y exceso de créditos sin bloquear la ca
     semestres: [
       { id: 1, numero: 1, materias: [course(1, 'Algorítmica I', 8)] },
       { id: 2, numero: 2, materias: [course(2, 'Algorítmica II', 6), course(4, 'Electiva', 9)] },
-      { id: 3, numero: 3, materias: [course(3, 'Algorítmica III', 5), course(5, 'Arquitectura', 20)] },
+      { id: 3, numero: 3, materias: [course(3, 'Algorítmica III', 5), course(5, 'Arquitectura', 23)] },
       { id: 4, numero: 4, materias: [course(6, 'Seminario de Grado', 12)] },
     ],
     prerrequisitos: [prerequisite(1, 2), prerequisite(2, 3)],
@@ -223,10 +223,15 @@ test('bloquea prerrequisitos invertidos y exceso de créditos sin bloquear la ca
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
   const panel = page.getByRole('region', { name: 'Movimientos y avisos' })
   await expect(panel.getByText(/historial oficial registra 11/)).toBeVisible()
-  await page.getByRole('button', { name: 'Mover materias' }).click()
   const semesters = (number: number) => page.locator('.semester-column').filter({
     has: page.getByRole('heading', { name: `Semestre ${number}`, exact: true }),
   })
+  await expect(semesters(1).getByText('Faltan 13 créditos')).toBeVisible()
+  await expect(semesters(4).getByText(/Faltan/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Añadir semestre' }).click()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
+  await page.getByRole('button', { name: 'Mover materias' }).click()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
   const second = page.getByRole('button', { name: /Algorítmica II,/ })
   await second.dragTo(semesters(1).getByRole('heading'))
   await expect(semesters(1).getByRole('button', { name: /Algorítmica II,/ })).toBeVisible()
@@ -234,14 +239,30 @@ test('bloquea prerrequisitos invertidos y exceso de créditos sin bloquear la ca
   await third.click()
   await panel.getByRole('combobox').selectOption('1')
   await expect(panel.getByText('Cambio bloqueado.')).toHaveCount(0)
+  await expect(semesters(1).getByText('Faltan 2 créditos')).toBeVisible()
+  const first = page.getByRole('button', { name: /Algorítmica I,/ })
+  await first.click()
+  await panel.getByRole('combobox').selectOption('3')
+  const blocked = panel.getByRole('alert')
+  await expect(blocked).toContainText('Se conservó la distribución anterior.')
+  await expect(blocked.getByRole('listitem')).toHaveCount(3)
+  await expect(blocked).toContainText('prerrequisito indirecto')
+  await expect(blocked).toContainText('31 créditos')
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica I,/ })).toBeVisible()
   await second.click()
   await panel.getByRole('combobox').selectOption('2')
   await expect(panel.getByRole('alert')).toContainText('Algorítmica III')
   await expect(semesters(1).getByRole('button', { name: /Algorítmica II,/ })).toBeVisible()
   await page.getByRole('button', { name: /Arquitectura,/ }).click()
   await panel.getByRole('combobox').selectOption('4')
-  await expect(panel.getByRole('alert')).toContainText('32 créditos')
-  await expect(panel.getByText(/Menos de 21 créditos/)).not.toContainText('4 (12')
+  await expect(panel.getByRole('alert')).toContainText('35 créditos')
+  await expect(semesters(4).getByText(/Faltan/)).toHaveCount(0)
   await page.getByLabel('Nombre de la simulación').fill('Plan validado')
   await expect(page.getByRole('button', { name: 'Guardar simulación' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Guardar simulación' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Plan validado', exact: true }).click()
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica I,/ })).toBeVisible()
+  await expect(semesters(3).getByRole('button', { name: /Arquitectura,/ })).toBeVisible()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
 })

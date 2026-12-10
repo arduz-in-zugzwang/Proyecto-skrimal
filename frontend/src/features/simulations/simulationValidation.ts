@@ -43,7 +43,7 @@ export function validatePlanning(plan: Simulation, pairs: ReturnType<typeof prer
   }
 
   const issues: PlanningIssue[] = []
-  const warnings: string[] = []
+  const underMinimum = new Set<number>()
   for (const { source, successor, indirect } of pairs) {
     const before = byId.get(source)
     const after = byId.get(successor)
@@ -62,8 +62,8 @@ export function validatePlanning(plan: Simulation, pairs: ReturnType<typeof prer
         message: `El semestre ${semester} tendría ${credits} créditos. El máximo es ${MAX_CREDITS}.`,
       })
     }
-    if (!seminar && credits < MIN_CREDITS) warnings.push(`${semester} (${credits} cr.)`)
+    if (!seminar && credits < MIN_CREDITS) underMinimum.add(semester)
   }
 
-  return { issues, warnings, semesters }
+  return { issues, underMinimum, semesters }
 }

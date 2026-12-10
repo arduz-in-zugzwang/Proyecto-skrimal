@@ -9,4 +9,5 @@ export const endpoints = {
   me: '/auth/me/',
   csrf: '/auth/csrf/',
   curriculum: '/curriculum/active/',
+  curriculumCourse: (nodeId: number) => `/curriculum/active/courses/${nodeId}/`,
 } as const

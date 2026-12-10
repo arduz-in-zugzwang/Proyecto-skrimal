@@ -2,15 +2,17 @@ import '../styles/curriculum.css'
 import { useQuery } from '@tanstack/react-query'
 import { readableError } from '../../../api/client'
 import { useAcademicContext } from '../../../stores/academicContextStore'
+import { useAccess } from '../../../stores/authStore'
 import { CurriculumBoard } from '../components/CurriculumBoard'
 import { getActiveCurriculum } from '../services/curriculumApi'
 
 export function CurriculumPage() {
   const context = useAcademicContext()
+  const userId = useAccess()?.usuario.id
   const curriculum = useQuery({
-    queryKey: ['active-curriculum', context?.codigo],
+    queryKey: ['active-curriculum', userId, context?.codigo],
     queryFn: ({ signal }) => getActiveCurriculum(signal),
-    enabled: Boolean(context),
+    enabled: userId != null && !!context,
   })
 
   return <section className="curriculum-page">
@@ -21,7 +23,7 @@ export function CurriculumPage() {
     </div>}
     {!context && <p className="curriculum-status">No se encontró una carrera académica activa.</p>}
 
-    {curriculum.data && <>
+    {userId != null && context && curriculum.data && <>
       <div className="curriculum-toolbar">
         <button type="button" className="curriculum-future-action" disabled title="Disponible en una próxima etapa">
           Descargar malla en PDF
@@ -33,6 +35,9 @@ export function CurriculumPage() {
       </div>
 
       <CurriculumBoard
+        key={`${userId}:${context.codigo}`}
+        userId={userId}
+        activeCode={context.codigo}
         semesters={curriculum.data.semestres}
         prerequisites={curriculum.data.prerrequisitos}
       />

@@ -13,8 +13,11 @@ import {
 import type { CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 import { CourseCard } from './CourseCard'
+import { CourseDetailDialog } from './CourseDetailDialog'
 
 interface CurriculumBoardProps {
+  userId: number
+  activeCode: string
   semesters: CurriculumSemester[]
   prerequisites: CurriculumPrerequisite[]
 }
@@ -500,7 +503,7 @@ function createRoutes(
   return routes
 }
 
-export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardProps) {
+export function CurriculumBoard({ semesters, prerequisites, userId, activeCode }: CurriculumBoardProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const cardElements = useRef(new Map<number, HTMLButtonElement>())
@@ -512,6 +515,8 @@ export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardPro
 
   const [routes, setRoutes] = useState<Route[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
+  const selectedCourse = selectedCourseId === null ? undefined :
+    semesters.flatMap(semester => semester.materias).find(course => course.id === selectedCourseId)
   const [zoom, setZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
   const [boardSize, setBoardSize] = useState<BoardSize>({ width: 0, height: 0, viewportWidth: 0 })
@@ -650,7 +655,7 @@ export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardPro
   }, [])
 
   const handleClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!suppressClickRef.current) return
+    if (!suppressClickRef.current || event.detail === 0) return
 
     suppressClickRef.current = false
     event.preventDefault()
@@ -832,5 +837,15 @@ export function CurriculumBoard({ semesters, prerequisites }: CurriculumBoardPro
           </div>
         </div>}
     </div>
+    {selectedCourse && <CourseDetailDialog
+      key={selectedCourse.id}
+      course={selectedCourse}
+      userId={userId}
+      activeCode={activeCode}
+      onClose={() => {
+        setSelectedCourseId(null)
+        cardElements.current.get(selectedCourse.id)?.focus({ preventScroll: true })
+      }}
+    />}
   </>
 }

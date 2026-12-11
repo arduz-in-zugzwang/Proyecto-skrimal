@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export interface CurriculumArea {
   id: number
   nombre: string
@@ -31,3 +33,35 @@ export interface ActiveCurriculum {
   semestres: CurriculumSemester[]
   prerrequisitos: CurriculumPrerequisite[]
 }
+
+const referenceSchema = z.object({ id: z.int(), codigo: z.string(), nombre: z.string() })
+const statusSchema = z.enum(['cursado', 'aprobado', 'reprobado', 'retirado', 'convalidado', 'suficiencia'])
+const partialsSchema = z.object({
+  parcial_1: z.int().nullable(),
+  parcial_2: z.int().nullable(),
+  examen_final: z.int().nullable(),
+})
+
+export const courseDetailSchema = referenceSchema.extend({
+  materia_id: z.int(),
+  descripcion: z.string().nullable(),
+  semestre_original: z.int(),
+  creditos: z.int(),
+  prerrequisitos: z.array(referenceSchema),
+  sucesoras: z.array(referenceSchema),
+  estado_resumen: z.object({
+    valor: statusSchema, origen: z.literal('ultimo_intento_cronologico'), inscripcion_id: z.int(),
+  }).nullable(),
+  intentos: z.array(z.object({
+    id: z.int(),
+    numero: z.int(),
+    periodo: z.object({ id: z.int(), nombre: z.string(), inicio: z.iso.date(), fin: z.iso.date() }),
+    estado_registrado: statusSchema,
+    calificacion: z.object({
+      notas: partialsSchema.extend({ final: z.int().nullable() }),
+      faltas: partialsSchema,
+    }).nullable(),
+  })),
+})
+
+export type CourseDetail = z.infer<typeof courseDetailSchema>

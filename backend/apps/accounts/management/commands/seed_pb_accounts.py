@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils.crypto import get_random_string
 
 from apps.accounts.identifiers import canonical_ci
@@ -10,14 +10,58 @@ from apps.catalog.models import Career, Curriculum
 
 # Datos sintéticos. El mismo número base con complemento representa otra persona.
 STUDENTS = (
-    ('00007001', '', 'Una carrera', ('00101',)),
-    ('00007001', '1a', 'Dos carreras', ('00201', '00202')),
-    ('00007003', '', 'Tres carreras', ('00301', '00302', '00303')),
-    ('00007004', '', 'Registro previo', ('00401',)),
-    ('00007005', '', 'Cuenta deshabilitada', ('00501',)),
-    ('00007006', '2B', 'Código inactivo', ('00601', '00602')),
+    ('00007001', '', 'Una carrera', (('00101', 1),)),
+    ('00007001', '1a', 'Dos carreras', (('00201', 1), ('00202', 2))),
+    ('00007003', '', 'Tres carreras', (('00301', 1), ('00302', 2), ('00303', 3))),
+    ('00007004', '', 'Registro previo', (('00401', 1),)),
+    ('00007005', '', 'Cuenta deshabilitada', (('00501', 1),)),
+    ('00007006', '2B', 'Código inactivo', (('00601', 1), ('00602', 2))),
 )
-CAREERS = ('Sistemas', 'Industrial', 'Electrónica')
+PLAN_NAMES = {1: 'Sistemas', 2: 'Inteligencia Artificial', 3: 'Electrónica'}
+PLAN_VERSION = 1
+
+
+def prepare_plans():
+    if connection.vendor == 'postgresql':
+        # Serializa la reserva de IDs y el ajuste de secuencia con otras inserciones.
+        with connection.cursor() as cursor:
+            cursor.execute('LOCK TABLE malla_curricular IN SHARE ROW EXCLUSIVE MODE')
+
+    plans = {}
+    inserted = False
+    for plan_id, name in PLAN_NAMES.items():
+        career_name = f'Demo PB · {name}'
+        plan_name = f'Plan demo · {name}'
+        plan = Curriculum.objects.select_related('career').filter(pk=plan_id).first()
+        if plan is None:
+            career, _ = Career.objects.get_or_create(name=career_name)
+            if Curriculum.objects.filter(career=career, version=PLAN_VERSION).exists():
+                raise CommandError(f'La malla {plan_name} ya existe con otro ID. Carga cancelada.')
+            plan = Curriculum.objects.create(
+                pk=plan_id, career=career, name=plan_name, version=PLAN_VERSION,
+            )
+            inserted = True
+        elif (plan.career.name, plan.name, plan.version) != (career_name, plan_name, PLAN_VERSION):
+            raise CommandError(
+                f'El ID de malla {plan_id} requiere {career_name}, {plan_name}, '
+                f'versión {PLAN_VERSION}. Carga cancelada.'
+            )
+        plans[plan_id] = plan
+
+    if inserted and connection.vendor == 'postgresql':
+        highest_id = Curriculum.objects.order_by('-pk').values_list('pk', flat=True).first()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_get_serial_sequence('malla_curricular', 'id_malla')")
+            sequence, = cursor.fetchone()
+            if sequence is None:
+                raise CommandError('La malla curricular no tiene una secuencia asociada. Carga cancelada.')
+            # PostgreSQL devuelve el nombre de secuencia cualificado y escapado.
+            cursor.execute(f'SELECT last_value, is_called FROM {sequence}')
+            last_value, is_called = cursor.fetchone()
+            if last_value + int(is_called) <= highest_id:
+                # RESTART es transaccional y conserva las secuencias que ya van por delante.
+                cursor.execute(f'ALTER SEQUENCE {sequence} RESTART WITH {highest_id + 1}')
+    return plans
 
 
 class Command(BaseCommand):
@@ -25,13 +69,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        plans = prepare_plans()
         role, _ = Role.objects.get_or_create(name=STUDENT_ROLE)
-        plans = []
-        for name in CAREERS:
-            career, _ = Career.objects.get_or_create(name=f'Demo PB · {name}')
-            plan, _ = Curriculum.objects.get_or_create(career=career, version=1,
-                                                      defaults={'name': f'Plan demo · {name}'})
-            plans.append(plan)
 
         for number, complement, scenario, codes in STUDENTS:
             ci = canonical_ci(number, complement)
@@ -45,10 +84,10 @@ class Command(BaseCommand):
             elif (user.full_name != full_name or user.role_id != role.pk or user.is_staff
                   or user.is_superuser or user.groups.exists() or user.user_permissions.exists()):
                 raise CommandError('Un CI de demostración ya está ocupado. Carga cancelada.')
-            for code, plan in zip(codes, plans):
+            for code, plan_id in codes:
                 record, _ = StudentCode.objects.get_or_create(
-                    code=code, defaults={'user': user, 'curriculum': plan, 'is_active': code != '00602'},
+                    code=code, defaults={'user': user, 'curriculum': plans[plan_id], 'is_active': code != '00602'},
                 )
-                if record.user_id != user.pk or record.curriculum_id != plan.pk:
+                if record.user_id != user.pk or record.curriculum_id != plan_id:
                     raise CommandError('Un código de demostración ya está asignado. Carga cancelada.')
         self.stdout.write(self.style.SUCCESS('Precarga ficticia completada.'))

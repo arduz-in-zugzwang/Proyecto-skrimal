@@ -38,6 +38,12 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await page.getByRole('link', { name: 'Ver simulaciones' }).click()
   await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
 
+  const detailRequests: string[] = []
+  await page.route('**/curriculum/active/courses/**', route => {
+    detailRequests.push(route.request().url())
+    return route.abort()
+  })
+
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
   await expect(page.getByText(/Pulsa «Guardar simulación»/i)).toBeVisible()
   await expect(page.getByLabel('Nombre de la simulación')).toHaveAttribute('maxlength', '80')
@@ -70,6 +76,9 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   expect(modesBounds!.x + modesBounds!.width).toBeLessThan(zoomBounds!.x)
   await expect(structure).toHaveAttribute('draggable', 'false')
   await structure.click()
+  await expect(structure).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(detailRequests).toEqual([])
   await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
   await structure.dragTo(semester(3).getByRole('heading'))
   await expect(semester(2).getByRole('button', { name: /Estructuras/ })).toBeVisible()
@@ -90,6 +99,8 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(structure).toHaveAttribute('draggable', 'true')
   await structure.dragTo(semester(3).getByRole('heading'))
   await expect(semester(3).getByRole('button', { name: /Estructuras/ })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(detailRequests).toEqual([])
   await structure.click()
   await page.getByLabel('Mover Estructuras a otro semestre').selectOption('1')
   await expect(semester(1).getByRole('button', { name: /Estructuras/ })).toBeVisible()
@@ -97,6 +108,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(structure).toHaveAttribute('draggable', 'false')
   await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(detailRequests).toEqual([])
   const reset = page.getByRole('button', { name: 'Restablecer simulación' })
   const confirmation = page.getByRole('dialog', { name: '¿Restablecer la simulación?' })
   await reset.click()

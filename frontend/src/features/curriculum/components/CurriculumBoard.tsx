@@ -13,9 +13,11 @@ import {
 import type { CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 import { CourseCard, type BoardCourse } from './CourseCard'
+import { CourseDetailDialog } from './CourseDetailDialog'
 
 interface CurriculumBoardProps {
   semesters: (Omit<CurriculumSemester, 'materias'> & { materias: BoardCourse[] })[]
+  detailContext?: { userId: number; activeCode: string }
   prerequisites: CurriculumPrerequisite[]
   onSelectCourse?: (courseId: number) => void
   canDragCourse?: (courseId: number) => boolean
@@ -503,7 +505,9 @@ function createRoutes(
   return routes
 }
 
-export function CurriculumBoard({ semesters, prerequisites, onSelectCourse, canDragCourse, onMoveCourse, toolbarStart, semesterSummary }: CurriculumBoardProps) {
+export function CurriculumBoard({
+  semesters, prerequisites, detailContext, onSelectCourse, canDragCourse, onMoveCourse, toolbarStart, semesterSummary,
+}: CurriculumBoardProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const cardElements = useRef(new Map<number, HTMLButtonElement>())
@@ -516,6 +520,8 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse, canD
 
   const [routes, setRoutes] = useState<Route[]>([])
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
+  const selectedCourse = selectedCourseId === null ? undefined :
+    semesters.flatMap(semester => semester.materias).find(course => course.id === selectedCourseId)
   const [zoom, setZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
   const [dropSemester, setDropSemester] = useState<number | null>(null)
@@ -663,7 +669,7 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse, canD
   }, [])
 
   const handleClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!suppressClickRef.current) return
+    if (!suppressClickRef.current || event.detail === 0) return
 
     suppressClickRef.current = false
     event.preventDefault()
@@ -885,5 +891,15 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse, canD
           </div>
         </div>}
     </div>
+    {detailContext && selectedCourse && <CourseDetailDialog
+      key={selectedCourse.id}
+      course={selectedCourse}
+      userId={detailContext.userId}
+      activeCode={detailContext.activeCode}
+      onClose={() => {
+        setSelectedCourseId(null)
+        cardElements.current.get(selectedCourse.id)?.focus({ preventScroll: true })
+      }}
+    />}
   </>
 }

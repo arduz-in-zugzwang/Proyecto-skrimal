@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const codes = [
   { codigo: '00201', carrera: 'Sistemas ficticia', id_malla: 1, malla: 'Malla A' },
-  { codigo: '00202', carrera: 'Industrial ficticia', id_malla: 2, malla: 'Malla B' },
+  { codigo: '00202', carrera: 'Inteligencia Artificial ficticia', id_malla: 2, malla: 'Malla B' },
   { codigo: '00203', carrera: 'Electrónica ficticia', id_malla: 3, malla: 'Malla C' },
 ]
 
@@ -40,7 +40,7 @@ test('registro, selección inicial, cambio, recarga y cierre', async ({ page }) 
   await page.getByLabel('Complemento').fill('1a')
   await page.getByRole('button', { name: 'Buscar mis códigos' }).click()
   await expect(page.getByLabel('Contraseña', { exact: true })).toBeDisabled()
-  await page.getByLabel('Industrial ficticia').check()
+  await page.getByLabel('Inteligencia Artificial ficticia').check()
   await page.getByLabel('Contraseña', { exact: true }).fill('Clave-demo-del-test!')
   await page.getByLabel('Confirmar contraseña').fill('Clave-demo-del-test!')
   await page.getByRole('button', { name: 'Continuar' }).click()

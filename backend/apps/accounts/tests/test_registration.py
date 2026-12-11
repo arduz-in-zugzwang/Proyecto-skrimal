@@ -12,6 +12,53 @@ from rest_framework.test import APIClient
 from apps.accounts.identifiers import canonical_ci
 from apps.accounts.models import StudentCode, User
 from apps.accounts.services import complete_registration
+from apps.catalog.models import Career, Curriculum
+
+
+class SeedAccountsTests(TestCase):
+    def test_creates_fixed_plans_and_assigns_ia_codes(self):
+        other_career = Career.objects.create(name='Otra carrera ficticia')
+        Curriculum.objects.create(pk=1000, career=other_career, name='Otra malla')
+
+        call_command('seed_pb_accounts')
+
+        self.assertEqual(
+            list(Curriculum.objects.filter(pk__in=(1, 2, 3)).order_by('pk').values_list(
+                'pk', 'career__name', 'name', 'version',
+            )),
+            [
+                (1, 'Demo PB · Sistemas', 'Plan demo · Sistemas', 1),
+                (2, 'Demo PB · Inteligencia Artificial', 'Plan demo · Inteligencia Artificial', 1),
+                (3, 'Demo PB · Electrónica', 'Plan demo · Electrónica', 1),
+            ],
+        )
+        self.assertEqual(
+            list(StudentCode.objects.filter(curriculum_id=2).order_by('code').values_list('code', 'is_active')),
+            [('00202', True), ('00302', True), ('00602', False)],
+        )
+        auto_plan = Curriculum.objects.create(career=other_career, name='Otra versión', version=2)
+        self.assertGreater(auto_plan.pk, 1000)
+
+    def test_rejects_occupied_plan_and_rolls_back_earlier_rows(self):
+        other_career = Career.objects.create(name='Otra carrera ficticia')
+        Curriculum.objects.create(pk=2, career=other_career, name='Malla existente')
+
+        with self.assertRaisesMessage(CommandError, 'El ID de malla 2 requiere'):
+            call_command('seed_pb_accounts')
+
+        self.assertEqual(list(Curriculum.objects.values_list('pk', 'career_id')), [(2, other_career.pk)])
+        self.assertEqual(Career.objects.count(), 1)
+        self.assertFalse(User.objects.exists())
+        self.assertFalse(StudentCode.objects.exists())
+
+    def test_rejects_demo_plan_at_different_id(self):
+        career = Career.objects.create(name='Demo PB · Inteligencia Artificial')
+        Curriculum.objects.create(pk=9, career=career, name='Plan demo · Inteligencia Artificial')
+
+        with self.assertRaisesMessage(CommandError, 'ya existe con otro ID'):
+            call_command('seed_pb_accounts')
+
+        self.assertEqual(list(Curriculum.objects.values_list('pk', flat=True)), [9])
 
 
 class RegistrationTests(TestCase):
@@ -60,10 +107,19 @@ class RegistrationTests(TestCase):
         self.assertEqual(self.register(password='Otra-Frase-203!', confirmar_password='Otra-Frase-203!').status_code, 400)
         user = User.objects.get(ci='00007001-1A')
         before = user.password
+        User.objects.filter(pk=user.pk).update(is_active=False)
+        StudentCode.objects.filter(user=user, code='00201').update(is_active=False)
+        code_rows = list(StudentCode.objects.order_by('pk').values_list(
+            'pk', 'code', 'user_id', 'curriculum_id', 'is_active',
+        ))
         call_command('seed_pb_accounts', verbosity=0)
         user.refresh_from_db()
         self.assertTrue(user.check_password(self.payload['password']))
         self.assertEqual(user.password, before)
+        self.assertFalse(user.is_active)
+        self.assertEqual(list(StudentCode.objects.order_by('pk').values_list(
+            'pk', 'code', 'user_id', 'curriculum_id', 'is_active',
+        )), code_rows)
         self.assertEqual(user.student_codes.count(), 2)
         self.assertEqual(User.objects.count(), 6)
         self.assertEqual(StudentCode.objects.count(), 10)

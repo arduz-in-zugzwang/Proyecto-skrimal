@@ -18,16 +18,17 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
     malla: { id: context.id_malla, nombre: context.malla, version: 1, pdf: null },
     semestres: [
       { id: 1, numero: 1, materias: [
-        { id: 9, materia_id: 4, codigo: 'SIS100', nombre: 'Algorítmica', area: { id: 1, nombre: 'Sistemas' } },
+        { id: 9, materia_id: 4, codigo: 'SIS100', nombre: 'Algorítmica', creditos: 12, area: { id: 1, nombre: 'Sistemas' } },
       ] },
       { id: 2, numero: 2, materias: [
-        { id: 10, materia_id: 5, codigo: 'SIS200', nombre: 'Estructuras', area: { id: 1, nombre: 'Sistemas' } },
+        { id: 10, materia_id: 5, codigo: 'SIS200', nombre: 'Estructuras', creditos: 9, area: { id: 1, nombre: 'Sistemas' } },
       ] },
     ],
     prerrequisitos: [{ id: 1, materia_predecesora_id: 9, materia_dependiente_id: 10 }],
   } }))
-  await page.route('**/academic-records/grades/active/', route => route.fulfill({ json: {
-    9: { primer_parcial: 0, segundo_parcial: 81, examen_final: 83, nota_final: official },
+  await page.route(/\/academic-records\/grades\/active\/\?resumen=1$/, route => route.fulfill({ json: {
+    notas: { 9: { primer_parcial: 0, segundo_parcial: 81, examen_final: 83, nota_final: official, acreditada: true } },
+    reprobaciones: 10,
   } }))
 
   await page.goto('/mi-carrera')
@@ -38,6 +39,8 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
+  await expect(page.getByText(/Pulsa «Guardar simulación»/i)).toBeVisible()
+  await expect(page.getByLabel('Nombre de la simulación')).toHaveAttribute('maxlength', '80')
   await page.getByLabel('Nombre de la simulación').fill('Plan A')
   await expect(page.locator('.curriculum-prerequisite-path')).toHaveCount(1)
   expect(await getCardColor()).toBe(officialCardColor)
@@ -52,8 +55,47 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(page.getByRole('heading', { name: 'Semestre 4' })).toBeVisible()
   await page.getByRole('button', { name: 'Rehacer' }).click()
   await expect(page.getByRole('heading', { name: 'Semestre 4' })).toHaveCount(0)
+  const viewMode = page.getByRole('button', { name: 'Explorar malla' })
+  const editMode = page.getByRole('button', { name: 'Mover materias' })
+  const zoom = page.locator('.curriculum-zoom-value')
+  const structure = page.getByRole('button', { name: /Estructuras/ })
+  const semester = (number: number) => page.locator('.semester-column').filter({
+    has: page.getByRole('heading', { name: `Semestre ${number}`, exact: true }),
+  })
+
+  await expect(viewMode).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Límite de reprobaciones excedido.')).toHaveCount(0)
+  const modesBounds = await page.getByRole('group', { name: 'Modo de la malla' }).boundingBox()
+  const zoomBounds = await page.getByRole('button', { name: 'Alejar la malla' }).boundingBox()
+  expect(modesBounds!.x + modesBounds!.width).toBeLessThan(zoomBounds!.x)
+  await expect(structure).toHaveAttribute('draggable', 'false')
+  await structure.click()
+  await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
+  await structure.dragTo(semester(3).getByRole('heading'))
+  await expect(semester(2).getByRole('button', { name: /Estructuras/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Alejar la malla' }).click()
+  await expect(zoom).toHaveText('90%')
+
+  await editMode.click()
+  await expect(editMode).toHaveAttribute('aria-pressed', 'true')
+  await expect(zoom).toHaveText('90%')
+  await structure.hover()
+  await page.mouse.wheel(0, 100)
+  await expect(zoom).toHaveText('77%')
+  await page.getByRole('button', { name: '100%' }).click()
   await card.click()
   await expect(card).toHaveAttribute('aria-pressed', 'true')
+  await expect(card).toHaveAttribute('draggable', 'false')
+  await expect(page.getByText(/está acreditada y debe permanecer/)).toBeVisible()
+  await expect(structure).toHaveAttribute('draggable', 'true')
+  await structure.dragTo(semester(3).getByRole('heading'))
+  await expect(semester(3).getByRole('button', { name: /Estructuras/ })).toBeVisible()
+  await structure.click()
+  await page.getByLabel('Mover Estructuras a otro semestre').selectOption('1')
+  await expect(semester(1).getByRole('button', { name: /Estructuras/ })).toBeVisible()
+  await viewMode.click()
+  await expect(structure).toHaveAttribute('draggable', 'false')
+  await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const reset = page.getByRole('button', { name: 'Restablecer simulación' })
   const confirmation = page.getByRole('dialog', { name: '¿Restablecer la simulación?' })
@@ -66,13 +108,17 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(page.getByLabel('Nombre de la simulación')).toHaveValue('Plan A')
   await page.getByRole('button', { name: 'Deshacer' }).click()
   await expect(page.getByRole('heading', { name: 'Semestre 3' })).toBeVisible()
+  await expect(semester(1).getByRole('button', { name: /Estructuras/ })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar simulación' }).click()
+  await expect(page.getByText('Los cambios se guardan automáticamente.')).toBeVisible()
+  await page.getByRole('button', { name: 'Volver a simulaciones' }).click()
 
   official = 78
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
   await page.getByLabel('Nombre de la simulación').fill('Plan B')
   await expect(page.getByRole('heading', { name: 'Semestre 3' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Guardar simulación' }).click()
+  await page.getByRole('button', { name: 'Volver a simulaciones' }).click()
 
   // Simula un plan de la versión anterior con una materia movida a un semestre añadido.
   await page.evaluate(() => {
@@ -80,12 +126,15 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
       JSON.parse(localStorage.getItem(item)!).name === 'Plan A')!
     const legacy = JSON.parse(localStorage.getItem(key)!)
     delete legacy.curriculum
-    for (const course of legacy.courses) delete course.originalSemester
+    for (const course of legacy.courses) {
+      delete course.originalSemester
+      delete course.credits
+    }
     legacy.courses[0].semester = 3
     localStorage.setItem(key, JSON.stringify(legacy))
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Plan A' }).click()
+  await page.getByRole('button', { name: 'Plan A', exact: true }).click()
   await expect(page.locator('.curriculum-prerequisite-path')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Quitar semestre' })).toBeDisabled()
   await expect(reset).toBeEnabled()
@@ -94,9 +143,15 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(card).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByLabel('Nombre de la simulación').fill('Plan A revisado')
-  await page.getByRole('button', { name: 'Guardar simulación' }).click()
-  await expect(page.getByRole('button', { name: 'Plan A revisado' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Plan B' })).toBeVisible()
+  await editMode.click()
+  await structure.click()
+  await page.getByLabel('Mover Estructuras a otro semestre').selectOption('3')
+  await page.getByRole('button', { name: 'Volver a simulaciones' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Plan A revisado', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plan B', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Plan A revisado', exact: true }).click()
+  await expect(thirdSemester.getByRole('button', { name: /Estructuras/ })).toBeVisible()
 
   accountId += 1
   await page.reload()
@@ -110,6 +165,104 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
   context = initialContext
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Plan A revisado' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Plan B' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plan A revisado', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plan B', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Plan B', exact: true }).click({ button: 'right' })
+  const actions = page.getByRole('group', { name: 'Acciones de Plan B' })
+  await actions.getByRole('button', { name: 'Renombrar' }).click()
+  const rename = page.getByRole('dialog', { name: 'Renombrar simulación' })
+  await rename.getByRole('textbox').fill('Plan renombrado')
+  await rename.getByRole('button', { name: 'Guardar nombre' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Acciones de Plan renombrado' }).click()
+  await page.getByRole('group', { name: 'Acciones de Plan renombrado' }).getByRole('button', { name: 'Editar' }).click()
+  await expect(page.getByLabel('Nombre de la simulación')).toHaveValue('Plan renombrado')
+  await page.getByRole('button', { name: 'Volver a simulaciones' }).click()
+  await page.getByRole('button', { name: 'Plan renombrado', exact: true }).click({ button: 'right' })
+  await page.getByRole('group', { name: 'Acciones de Plan renombrado' }).getByRole('button', { name: 'Eliminar' }).click()
+  await page.getByRole('dialog', { name: '¿Eliminar simulación?' }).getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByRole('button', { name: 'Plan renombrado', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Seleccionar', exact: true }).click()
+  await page.getByRole('button', { name: 'Plan renombrado', exact: true }).click()
+  await page.getByRole('button', { name: 'Plan A revisado', exact: true }).click()
+  await page.getByRole('button', { name: 'Eliminar seleccionadas' }).click()
+  await page.getByRole('dialog', { name: '¿Eliminar 2 simulaciones?' }).getByRole('button', { name: 'Eliminar', exact: true }).click()
+  await page.reload()
+  await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
+})
+
+test('bloquea prerrequisitos invertidos y exceso de créditos sin bloquear la carga mínima', async ({ page }) => {
+  const context = { codigo: '00201', carrera: 'Sistemas', id_malla: 1, malla: 'Malla A' }
+  await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
+    usuario: { id: 10, nombre: 'Demo' }, access: 'solo-prueba',
+    expires_at: Date.now() / 1000 + 900, contexto: context, codigos: [context],
+  } }))
+  const course = (id: number, nombre: string, creditos: number) => ({
+    id, materia_id: id, codigo: `M${id}`, nombre, creditos, area: { id: 1, nombre: 'Sistemas' },
+  })
+  const prerequisite = (source: number, successor: number) => ({
+    id: source, materia_predecesora_id: source, materia_dependiente_id: successor,
+  })
+  await page.route('**/curriculum/active/', route => route.fulfill({ json: {
+    carrera: { id: 1, nombre: context.carrera },
+    malla: { id: 1, nombre: context.malla, version: 1, pdf: null },
+    semestres: [
+      { id: 1, numero: 1, materias: [course(1, 'Algorítmica I', 8)] },
+      { id: 2, numero: 2, materias: [course(2, 'Algorítmica II', 6), course(4, 'Electiva', 9)] },
+      { id: 3, numero: 3, materias: [course(3, 'Algorítmica III', 5), course(5, 'Arquitectura', 23)] },
+      { id: 4, numero: 4, materias: [course(6, 'Seminario de Grado', 12)] },
+    ],
+    prerrequisitos: [prerequisite(1, 2), prerequisite(2, 3)],
+  } }))
+  await page.route(/\/academic-records\/grades\/active\/\?resumen=1$/, route => route.fulfill({ json: {
+    notas: {}, reprobaciones: 11,
+  } }))
+
+  await page.goto('/mi-carrera/simulaciones')
+  await page.getByRole('button', { name: 'Nueva simulación' }).click()
+  const panel = page.getByRole('region', { name: 'Movimientos y avisos' })
+  await expect(panel.getByText(/historial oficial registra 11/)).toBeVisible()
+  const semesters = (number: number) => page.locator('.semester-column').filter({
+    has: page.getByRole('heading', { name: `Semestre ${number}`, exact: true }),
+  })
+  await expect(semesters(1).getByText('Faltan 13 créditos')).toBeVisible()
+  await expect(semesters(4).getByText(/Faltan/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Añadir semestre' }).click()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
+  await page.getByRole('button', { name: 'Mover materias' }).click()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
+  const second = page.getByRole('button', { name: /Algorítmica II,/ })
+  await second.dragTo(semesters(1).getByRole('heading'))
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica II,/ })).toBeVisible()
+  const third = page.getByRole('button', { name: /Algorítmica III,/ })
+  await third.click()
+  await panel.getByRole('combobox').selectOption('1')
+  await expect(panel.getByText('Cambio bloqueado.')).toHaveCount(0)
+  await expect(semesters(1).getByText('Faltan 2 créditos')).toBeVisible()
+  const first = page.getByRole('button', { name: /Algorítmica I,/ })
+  await first.click()
+  await panel.getByRole('combobox').selectOption('3')
+  const blocked = panel.getByRole('alert')
+  await expect(blocked).toContainText('Se conservó la distribución anterior.')
+  await expect(blocked.getByRole('listitem')).toHaveCount(3)
+  await expect(blocked).toContainText('prerrequisito indirecto')
+  await expect(blocked).toContainText('31 créditos')
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica I,/ })).toBeVisible()
+  await second.click()
+  await panel.getByRole('combobox').selectOption('2')
+  await expect(panel.getByRole('alert')).toContainText('Algorítmica III')
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica II,/ })).toBeVisible()
+  await page.getByRole('button', { name: /Arquitectura,/ }).click()
+  await panel.getByRole('combobox').selectOption('4')
+  await expect(panel.getByRole('alert')).toContainText('35 créditos')
+  await expect(semesters(4).getByText(/Faltan/)).toHaveCount(0)
+  await page.getByLabel('Nombre de la simulación').fill('Plan validado')
+  await expect(page.getByRole('button', { name: 'Guardar simulación' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Guardar simulación' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Plan validado', exact: true }).click()
+  await expect(semesters(1).getByRole('button', { name: /Algorítmica I,/ })).toBeVisible()
+  await expect(semesters(3).getByRole('button', { name: /Arquitectura,/ })).toBeVisible()
+  await expect(semesters(5).getByText('Faltan 21 créditos')).toBeVisible()
 })

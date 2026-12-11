@@ -94,6 +94,7 @@ class ImportGradesTests(TestCase):
         response = self.api.get(url)
         self.assertEqual(response['Cache-Control'], 'no-store')
         self.assertEqual(response.json()[str(course.pk)]['nota_final'], 69)
+        self.assertTrue(response.json()[str(course.pk)]['acreditada'])
 
         # El cliente no puede escoger el dueño de las notas mediante parámetros.
         self.assertEqual(self.api.get(url, {'codigo': '00202'}).json(), response.json())
@@ -111,5 +112,16 @@ class ImportGradesTests(TestCase):
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(CourseEnrollment.objects.filter(curriculum_course=course).count(), 2)
         self.assertEqual(self.api.get(url).json()[str(course.pk)], {
-            'primer_parcial': 0, 'segundo_parcial': 85, 'examen_final': 90, 'nota_final': 86,
+            'primer_parcial': 0, 'segundo_parcial': 85, 'examen_final': 90, 'nota_final': 86, 'acreditada': True,
         })
+
+        course.course_enrollments.filter(attempt_number=2).update(status=EnrollmentStatus.FAILED)
+        self.assertTrue(self.api.get(url).json()[str(course.pk)]['acreditada'])
+        enrolled = CourseEnrollment.objects.get(curriculum_course__course__name='Algorítmica II')
+        Grade.objects.filter(enrollment=enrolled).delete()
+        for status in (EnrollmentStatus.TRANSFERRED, EnrollmentStatus.PROFICIENCY):
+            enrolled.status = status
+            enrolled.save(update_fields=['status'])
+            entry = self.api.get(url).json()[str(enrolled.curriculum_course_id)]
+            self.assertIsNone(entry['nota_final'])
+            self.assertTrue(entry['acreditada'])

@@ -3,6 +3,7 @@ import type { AcademicContext } from '../../types/academic'
 import type { ActiveCurriculum } from '../../types/curriculum'
 
 const grade = z.number().int().min(0).max(100).nullable()
+export const SIMULATION_NAME_LIMIT = 80
 const officialGrades = z.object({
   primer_parcial: grade,
   segundo_parcial: grade,
@@ -11,7 +12,7 @@ const officialGrades = z.object({
 })
 const simulationSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(SIMULATION_NAME_LIMIT),
   createdAt: z.string(),
   semesters: z.array(z.number().int().positive()),
   curriculum: z.object({
@@ -27,6 +28,7 @@ const simulationSchema = z.object({
     code: z.string(),
     name: z.string(),
     area: z.string(),
+    credits: z.number().int().nonnegative().optional(),
     semester: z.number().int().positive(),
     originalSemester: z.number().int().positive().optional(),
     official: officialGrades.nullable(),
@@ -35,7 +37,13 @@ const simulationSchema = z.object({
 })
 
 export type Simulation = z.infer<typeof simulationSchema>
-export type OfficialGrades = Record<number, z.infer<typeof officialGrades> | undefined>
+export type OfficialGrades = Record<number, (z.infer<typeof officialGrades> & { acreditada?: boolean }) | undefined>
+
+export function accreditedCourses(grades: OfficialGrades) {
+  return new Set(Object.entries(grades)
+    .filter(([, grade]) => grade?.acreditada === true)
+    .map(([id]) => Number(id)))
+}
 
 export function simulationScope(accountId: number, context: AcademicContext) {
   return 'skrimal:simulations:v1:' + JSON.stringify([accountId, context.codigo, context.carrera]) + ':'
@@ -64,6 +72,10 @@ export function saveSimulation(scope: string, simulation: Simulation) {
   window.localStorage.setItem(scope + validated.id, JSON.stringify(validated))
 }
 
+export function deleteSimulations(scope: string, ids: readonly string[]) {
+  for (const id of ids) window.localStorage.removeItem(scope + id)
+}
+
 function snapshotCurriculum(curriculum: ActiveCurriculum) {
   return {
     originalSemesters: curriculum.semestres.map(semester => semester.numero),
@@ -74,7 +86,7 @@ function snapshotCurriculum(curriculum: ActiveCurriculum) {
 export function restoreSimulationCurriculum(simulation: Simulation, curriculum: ActiveCurriculum): Simulation {
   const original = snapshotCurriculum(curriculum)
   const originalCourses = new Map(curriculum.semestres.flatMap(semester =>
-    semester.materias.map(course => [course.id, { code: course.codigo, semester: semester.numero }] as const),
+    semester.materias.map(course => [course.id, { code: course.codigo, semester: semester.numero, credits: course.creditos }] as const),
   ))
   const savedSemesters = simulation.curriculum?.originalSemesters
   // Las simulaciones antiguas conservan la posición editada, pero no la malla de origen.
@@ -87,10 +99,11 @@ export function restoreSimulationCurriculum(simulation: Simulation, curriculum: 
   }
   return {
     ...simulation,
-    curriculum: simulation.curriculum ?? original,
+    curriculum: original,
     courses: simulation.courses.map(course => ({
       ...course,
       originalSemester: course.originalSemester ?? originalCourses.get(course.id)?.semester,
+      credits: originalCourses.get(course.id)?.credits,
     })),
   }
 }
@@ -107,6 +120,7 @@ export function createSimulation(curriculum: ActiveCurriculum, grades: OfficialG
       code: course.codigo,
       name: course.nombre,
       area: course.area.nombre,
+      credits: course.creditos,
       semester: semester.numero,
       originalSemester: semester.numero,
       official: grades[course.id] ?? null,

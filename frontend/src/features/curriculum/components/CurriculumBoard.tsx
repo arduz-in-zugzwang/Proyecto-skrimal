@@ -8,7 +8,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-  type WheelEvent as ReactWheelEvent,
+  type ReactNode,
 } from 'react'
 import type { CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
@@ -18,6 +18,10 @@ interface CurriculumBoardProps {
   semesters: (Omit<CurriculumSemester, 'materias'> & { materias: BoardCourse[] })[]
   prerequisites: CurriculumPrerequisite[]
   onSelectCourse?: (courseId: number) => void
+  canDragCourse?: (courseId: number) => boolean
+  onMoveCourse?: (courseId: number, semester: number) => void
+  toolbarStart?: ReactNode
+  semesterSummary?: (semester: number) => ReactNode
 }
 
 interface Rect {
@@ -499,13 +503,14 @@ function createRoutes(
   return routes
 }
 
-export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: CurriculumBoardProps) {
+export function CurriculumBoard({ semesters, prerequisites, onSelectCourse, canDragCourse, onMoveCourse, toolbarStart, semesterSummary }: CurriculumBoardProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const cardElements = useRef(new Map<number, HTMLButtonElement>())
   const zoomRef = useRef(1)
   const zoomAnchorRef = useRef<ZoomAnchor | null>(null)
   const panRef = useRef<PanState | null>(null)
+  const draggedCourseRef = useRef<number | null>(null)
   const suppressClickRef = useRef(false)
   const markerPrefix = useId().replace(/:/g, '')
 
@@ -513,6 +518,7 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
   const [zoom, setZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
+  const [dropSemester, setDropSemester] = useState<number | null>(null)
   const [boardSize, setBoardSize] = useState<BoardSize>({ width: 0, height: 0, viewportWidth: 0 })
 
   const courseColors = useMemo(() => {
@@ -574,13 +580,20 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
     zoomAnchorRef.current = null
   }, [zoom])
 
-  const handleWheel = useCallback((event: ReactWheelEvent<HTMLDivElement>) => {
-    // Shift + rueda queda disponible para el desplazamiento horizontal nativo.
-    if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
 
-    event.preventDefault()
-    const factor = Math.exp(-event.deltaY * 0.0015)
-    changeZoom(zoomRef.current * factor, event.clientX, event.clientY)
+    function handleWheel(event: WheelEvent) {
+      // Shift + rueda queda disponible para el desplazamiento horizontal nativo.
+      if (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+      event.preventDefault()
+      const factor = Math.exp(-event.deltaY * 0.0015)
+      changeZoom(zoomRef.current * factor, event.clientX, event.clientY)
+    }
+
+    viewport.addEventListener('wheel', handleWheel, { passive: false })
+    return () => viewport.removeEventListener('wheel', handleWheel)
   }, [changeZoom])
 
   const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -591,6 +604,7 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
 
     // Un nuevo gesto siempre habilita los clics normales.
     suppressClickRef.current = false
+    if (onMoveCourse && event.target instanceof Element && event.target.closest('[data-course-card]')) return
 
     // No capturamos el puntero todavía: si el usuario solo hace clic en una
     // materia, el botón recibe su clic normalmente.
@@ -602,7 +616,7 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
       scrollTop: viewport.scrollTop,
       moved: false,
     }
-  }, [])
+  }, [onMoveCourse])
 
   const handlePointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const pan = panRef.current
@@ -723,8 +737,18 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
     ? Math.max(boardSize.height * zoom, 224)
     : '14rem'
 
+  function finishCourseDrag() {
+    draggedCourseRef.current = null
+    setDropSemester(null)
+  }
+
+  const gestureHint = onMoveCourse
+    ? 'Arrastra una materia para cambiarla de semestre o el fondo para desplazar la malla.'
+    : 'Arrastra para desplazar la malla.'
+
   return <>
-    <div className="curriculum-zoom-toolbar" aria-label="Controles de zoom de la malla">
+    <div className="curriculum-zoom-toolbar" role="group" aria-label="Controles de la malla">
+      {toolbarStart}
       <span className="curriculum-zoom-label">Zoom</span>
       <button
         type="button"
@@ -749,7 +773,7 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
         onClick={() => changeZoom(1)}
         disabled={Math.abs(zoom - 1) < 0.001}
       >100%</button>
-      <span className="curriculum-zoom-hint">Rueda: zoom · Arrastrar: mover</span>
+      <span className="curriculum-zoom-hint" aria-live="polite">Usa la rueda para hacer zoom. {gestureHint}</span>
     </div>
 
     <div
@@ -757,14 +781,13 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
       className={`curriculum-board-viewport${isPanning ? ' is-panning' : ''}`}
       role="region"
       tabIndex={0}
-      aria-label="Malla curricular. Usa la rueda para acercar o alejar y arrastra los espacios vacíos para desplazarte."
-      onWheel={handleWheel}
+      aria-label="Malla curricular"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishPan}
       onPointerCancel={finishPan}
       onClickCapture={handleClickCapture}
-      onDragStart={(event) => event.preventDefault()}
+      onDragStart={event => { if (draggedCourseRef.current === null) event.preventDefault() }}
     >
       {totalCourses === 0 ? <p className="curriculum-empty">Esta malla todavía no tiene materias cargadas.</p> :
         <div
@@ -815,8 +838,30 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
             </svg>
 
             <div className="semester-columns">
-              {semesters.map(semester => <section className="semester-column" key={semester.id}>
+              {semesters.map(semester => <section
+                className={`semester-column${dropSemester === semester.numero ? ' is-drop-target' : ''}`}
+                key={semester.id}
+                onDragOver={event => {
+                  const courseId = draggedCourseRef.current
+                  if (!onMoveCourse || courseId === null || semesterIndexByCourse.get(courseId) === semester.numero) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  setDropSemester(semester.numero)
+                }}
+                onDragLeave={event => {
+                  if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                  setDropSemester(previous => previous === semester.numero ? null : previous)
+                }}
+                onDrop={event => {
+                  const courseId = draggedCourseRef.current
+                  if (!onMoveCourse || courseId === null) return
+                  event.preventDefault()
+                  finishCourseDrag()
+                  onMoveCourse(courseId, semester.numero)
+                }}
+              >
                 <h3 className="semester-heading">Semestre {semester.numero}</h3>
+                {semesterSummary && <p className="simulation-semester-credits">{semesterSummary(semester.numero)}</p>}
                 <div className="semester-courses">
                   {semester.materias.map(course => <CourseCard
                     key={course.id}
@@ -827,6 +872,12 @@ export function CurriculumBoard({ semesters, prerequisites, onSelectCourse }: Cu
                       onSelectCourse?.(courseId)
                     }}
                     registerElement={registerElement}
+                    onDragStart={onMoveCourse && canDragCourse?.(course.id) ? event => {
+                      draggedCourseRef.current = course.id
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', course.codigo)
+                    } : undefined}
+                    onDragEnd={canDragCourse ? finishCourseDrag : undefined}
                   />)}
                 </div>
               </section>)}

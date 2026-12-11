@@ -1,4 +1,4 @@
-import type { CSSProperties, RefCallback } from 'react'
+import type { CSSProperties, DragEventHandler, RefCallback } from 'react'
 import type { CurriculumCourse } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 
@@ -11,9 +11,11 @@ interface CourseCardProps {
   selected: boolean
   onSelect: (courseId: number) => void
   registerElement: (courseId: number, element: HTMLButtonElement | null) => void
+  onDragStart?: DragEventHandler<HTMLButtonElement>
+  onDragEnd?: DragEventHandler<HTMLButtonElement>
 }
 
-export function CourseCard({ course, selected, onSelect, registerElement }: CourseCardProps) {
+export function CourseCard({ course, selected, onSelect, registerElement, onDragStart, onDragEnd }: CourseCardProps) {
   const setRef: RefCallback<HTMLButtonElement> = element => registerElement(course.id, element)
   return <button
     ref={setRef}
@@ -26,6 +28,9 @@ export function CourseCard({ course, selected, onSelect, registerElement }: Cour
     aria-label={`${course.nombre}, código ${course.codigo}. Seleccionar materia.`}
     title={`${course.nombre} · ${course.codigo}`}
     onClick={() => onSelect(course.id)}
+    draggable={Boolean(onDragStart)}
+    onDragStart={onDragStart}
+    onDragEnd={onDragEnd}
   >
     <span className="course-card-name">{course.nombre}</span>
     <span className="course-card-code">{course.codigo}</span>

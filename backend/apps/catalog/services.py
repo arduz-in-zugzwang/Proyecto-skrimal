@@ -20,6 +20,7 @@ def course_data(relation):
         'materia_id': course.pk,
         'codigo': course.code,
         'nombre': course.name,
+        'creditos': course.credits,
         'area': {'id': area.pk, 'nombre': area.name},
     }
 

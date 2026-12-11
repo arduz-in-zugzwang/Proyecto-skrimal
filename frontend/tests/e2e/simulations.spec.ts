@@ -8,7 +8,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
 
   await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
     usuario: { id: accountId, nombre: 'Demo' },
-    access: 'solo-prueba',
+    access: `demo-${accountId}-${context.codigo}`,
     expires_at: Date.now() / 1000 + 900,
     contexto: context,
     codigos: [context],
@@ -38,10 +38,25 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await page.getByRole('link', { name: 'Ver simulaciones' }).click()
   await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
 
-  const detailRequests: string[] = []
+  const detailRequests: number[] = []
   await page.route('**/curriculum/active/courses/**', route => {
-    detailRequests.push(route.request().url())
-    return route.abort()
+    const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
+    expect([9, 10]).toContain(id)
+    expect(route.request().headers().authorization).toBe(`Bearer demo-${accountId}-${context.codigo}`)
+    detailRequests.push(id)
+    const hasHistory = id === 9
+    return route.fulfill({ json: {
+      id, materia_id: hasHistory ? 4 : 5, codigo: hasHistory ? 'SIS100' : 'SIS200',
+      nombre: hasHistory ? 'Algorítmica' : 'Estructuras', semestre_original: hasHistory ? 1 : 2,
+      creditos: hasHistory ? 12 : 9, descripcion: null, prerrequisitos: [], sucesoras: [],
+      estado_resumen: hasHistory ? { valor: 'aprobado', origen: 'ultimo_intento_cronologico', inscripcion_id: 101 } : null,
+      intentos: hasHistory ? [{
+        id: 101, numero: 1, estado_registrado: 'aprobado',
+        periodo: { id: 1, nombre: 'PRIMERO2026', inicio: '2026-02-02', fin: '2026-06-26' },
+        calificacion: { notas: { parcial_1: 0, parcial_2: 81, examen_final: 83, final: official },
+          faltas: { parcial_1: 0, parcial_2: 1, examen_final: 0 } },
+      }] : [],
+    } })
   })
 
   await page.getByRole('button', { name: 'Nueva simulación' }).click()
@@ -76,9 +91,11 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   expect(modesBounds!.x + modesBounds!.width).toBeLessThan(zoomBounds!.x)
   await expect(structure).toHaveAttribute('draggable', 'false')
   await structure.click()
-  await expect(structure).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(detailRequests).toEqual([])
+  const structureDetail = page.getByRole('dialog', { name: 'Estructuras' })
+  await expect(structureDetail.getByText('Sin inscripciones registradas para esta materia.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(structure).toBeFocused()
+  expect(detailRequests).toEqual([10])
   await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
   await structure.dragTo(semester(3).getByRole('heading'))
   await expect(semester(2).getByRole('button', { name: /Estructuras/ })).toBeVisible()
@@ -100,7 +117,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await structure.dragTo(semester(3).getByRole('heading'))
   await expect(semester(3).getByRole('button', { name: /Estructuras/ })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(detailRequests).toEqual([])
+  expect(detailRequests).toEqual([10])
   await structure.click()
   await page.getByLabel('Mover Estructuras a otro semestre').selectOption('1')
   await expect(semester(1).getByRole('button', { name: /Estructuras/ })).toBeVisible()
@@ -108,7 +125,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(structure).toHaveAttribute('draggable', 'false')
   await expect(page.getByLabel('Mover Estructuras a otro semestre')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(detailRequests).toEqual([])
+  expect(detailRequests).toEqual([10])
   const reset = page.getByRole('button', { name: 'Restablecer simulación' })
   const confirmation = page.getByRole('dialog', { name: '¿Restablecer la simulación?' })
   await reset.click()
@@ -142,6 +159,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
       delete course.originalSemester
       delete course.credits
     }
+    legacy.courses[0].hypothetical = 99
     legacy.courses[0].semester = 3
     localStorage.setItem(key, JSON.stringify(legacy))
   })
@@ -152,8 +170,13 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await expect(reset).toBeEnabled()
   const thirdSemester = page.locator('.semester-column').filter({ has: page.getByRole('heading', { name: 'Semestre 3' }) })
   await thirdSemester.getByRole('button', { name: /Algorítmica/ }).click()
-  await expect(card).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const detail = page.getByRole('dialog', { name: 'Algorítmica' })
+  await expect(detail.getByText('Semestre original 1')).toBeVisible()
+  await expect(detail.locator('.official-mark strong')).toHaveText('78')
+  await expect(detail.getByText('PRIMERO2026 · Intento 1')).toBeVisible()
+  await detail.getByRole('button', { name: 'Cerrar detalle de materia' }).click()
+  await expect(card).toBeFocused()
+  await expect(thirdSemester.getByRole('button', { name: /Algorítmica/ })).toBeVisible()
   await page.getByLabel('Nombre de la simulación').fill('Plan A revisado')
   await editMode.click()
   await structure.click()
@@ -165,16 +188,26 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await page.getByRole('button', { name: 'Plan A revisado', exact: true }).click()
   await expect(thirdSemester.getByRole('button', { name: /Estructuras/ })).toBeVisible()
 
+  async function checkNewContext(finalGrade: number) {
+    official = finalGrade
+    await page.reload()
+    await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Nueva simulación' }).click()
+    await card.click()
+    await expect(detail.locator('.official-mark strong')).toHaveText(String(finalGrade))
+  }
+
+  await card.click()
+  await expect(detail.locator('.official-mark strong')).toHaveText('78')
   accountId += 1
-  await page.reload()
-  await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
+  await checkNewContext(86)
   accountId -= 1
   context = { ...initialContext, carrera: 'Industrial' }
   await page.reload()
   await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
-  context = { ...initialContext, codigo: '00202' }
-  await page.reload()
-  await expect(page.getByText('Todavía no tienes simulaciones guardadas.')).toBeVisible()
+  context = { ...initialContext, codigo: '00202', carrera: 'Industrial' }
+  await checkNewContext(91)
   context = initialContext
   await page.reload()
   await expect(page.getByRole('button', { name: 'Plan A revisado', exact: true })).toBeVisible()

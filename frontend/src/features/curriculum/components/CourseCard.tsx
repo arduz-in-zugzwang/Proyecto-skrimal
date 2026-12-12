@@ -5,6 +5,7 @@ import { getAreaColor } from '../utils/areaColors'
 export type BoardCourse = Pick<CurriculumCourse, 'id' | 'nombre' | 'codigo'> & {
   ubicacion?: CurriculumCourse['ubicacion']
   periodos_cursados?: string[]
+  movedFrom?: string
   area: Pick<CurriculumCourse['area'], 'nombre'> & Partial<Pick<CurriculumCourse['area'], 'id'>>
 }
 
@@ -22,12 +23,12 @@ export function CourseCard({ course, selected, onSelect, registerElement, onDrag
   return <button
     ref={setRef}
     type="button"
-    className="course-card"
+    className={course.movedFrom ? 'course-card course-card-moved' : 'course-card'}
     style={{ '--course-area-color': getAreaColor(course.area.nombre) } as CSSProperties}
     data-course-card={course.id}
     data-area-id={course.area.id}
     aria-pressed={selected}
-    aria-label={`${course.nombre}, código ${course.codigo}. Seleccionar materia.`}
+    aria-label={`${course.nombre}, código ${course.codigo}. ${course.movedFrom ? `Desde ${course.movedFrom}. ` : ''}Seleccionar materia.`}
     title={`${course.nombre} · ${course.codigo}`}
     onClick={() => onSelect(course.id)}
     draggable={Boolean(onDragStart)}
@@ -36,5 +37,6 @@ export function CourseCard({ course, selected, onSelect, registerElement, onDrag
   >
     <span className="course-card-name">{course.nombre}</span>
     <span className="course-card-code">{course.codigo}</span>
+    {course.movedFrom && <span className="simulation-course-origin">Desde {course.movedFrom}</span>}
   </button>
 }

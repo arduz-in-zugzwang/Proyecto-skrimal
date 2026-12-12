@@ -6,6 +6,7 @@ import { readableError } from '../../api/client'
 import { endpoints } from '../../api/endpoints'
 import { useAcademicContext } from '../../stores/academicContextStore'
 import { useAccess } from '../../stores/authStore'
+import type { ActiveCurriculum } from '../../types/curriculum'
 import type { CourseDetailContext } from '../curriculum/components/CurriculumBoard'
 import { getActiveCurriculum, getPersonalCurriculum } from '../curriculum/services/curriculumApi'
 import { SimulationEditor } from './SimulationEditor'
@@ -37,7 +38,12 @@ function loadSaved(scope: string) {
 
 function SimulationWorkspace({ scope, career, detailContext }: { scope: string; career: string; detailContext: CourseDetailContext }) {
   const [saved, setSaved] = useState(() => loadSaved(scope))
-  const [editing, setEditing] = useState<{ simulation: Simulation; lockedCourses: ReadonlySet<number> | null; failedAttempts: number | null } | null>(null)
+  const [editing, setEditing] = useState<{
+    simulation: Simulation
+    trajectory?: ActiveCurriculum
+    lockedCourses: ReadonlySet<number> | null
+    failedAttempts: number | null
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
@@ -71,6 +77,7 @@ function SimulationWorkspace({ scope, career, detailContext }: { scope: string; 
       if (!controller.signal.aborted) {
         setEditing({
           simulation: createSimulation(curriculum, record.notas),
+          trajectory: curriculum,
           lockedCourses: accreditedCourses(record.notas),
           failedAttempts: record.reprobaciones,
         })
@@ -159,6 +166,7 @@ function SimulationWorkspace({ scope, career, detailContext }: { scope: string; 
     {saved.error && <p role="alert">{saved.error}</p>}
     {error && <p role="alert">{error}</p>}
     {editing ? <SimulationEditor key={editing.simulation.id} simulation={editing.simulation} detailContext={detailContext}
+      initialTrajectory={editing.trajectory} scope={scope}
       lockedCourses={editing.lockedCourses} failedAttempts={editing.failedAttempts} onSave={commit}
       onClose={() => { setEditing(null); setError('') }} />
       : <SimulationGallery simulations={saved.simulations} available={saved.available} loading={loading}

@@ -1,4 +1,11 @@
-"""Escenarios de consulta; no accede ni escribe en la base de datos."""
+"""Cálculos de consulta sobre valores académicos ya cargados."""
+
+
+def total_absences(grade):
+    """Suma las faltas registradas en la calificación de un único intento."""
+    partials = (grade.first_partial_absences, grade.second_partial_absences, grade.final_exam_absences)
+    recorded = [value for value in partials if value is not None]
+    return sum(recorded) if recorded else None
 
 
 def calculate_grade_scenario(grades, mode, target=60):

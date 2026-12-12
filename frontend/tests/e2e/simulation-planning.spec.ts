@@ -75,14 +75,18 @@ test('el detalle de simulación conserva historial y selector sin permitir fecha
       id, numero: id, estado_registrado: 'cursado',
       periodo: { id, nombre: `Periodo ${id}`, inicio: '2026-01-01', fin: '2026-12-31' },
       calificacion: { notas: { parcial_1: 80, parcial_2: null, examen_final: null, final: null },
-        faltas: { parcial_1: 0, parcial_2: null, examen_final: null } },
+        faltas: { parcial_1: 2, parcial_2: 1, examen_final: 3, total: 6 } },
     })),
   }
-  const render = () => renderToStaticMarkup(createElement(SimulationGradePanel, { detail, onChange: () => {} }))
+  const saved = savedGradeScenario.parse({ mode: 'target', target: 70, values: [80, 65, 65],
+    average: 70, possible: true, recorded: [80, null, null] })
+  const render = () => renderToStaticMarkup(createElement(SimulationGradePanel, { detail, saved, onChange: () => {} }))
   let html = render()
   for (const text of ['Historial académico', 'Período académico', 'Periodo 1', 'Periodo 2',
     'Nota final oficial', 'Parcial 1', 'Faltas', 'Nota objetivo', 'Simular nota mínima final']) expect(html).toContain(text)
   expect(html).not.toContain('Ingresar fechas')
+  expect(html).toContain('Promedio final simulado: <strong>70</strong>')
+  expect(html).toContain('Faltas totales</span><strong>6</strong>')
   detail.intentos[0].calificacion!.notas.final = 90
   html = render()
   expect(html).toContain('Nota final oficial')

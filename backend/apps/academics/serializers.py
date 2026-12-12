@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from .grade_calculations import total_absences
+
 
 class CourseReferenceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
@@ -25,6 +27,10 @@ class AbsencesSerializer(serializers.Serializer):
     parcial_1 = serializers.IntegerField(source='first_partial_absences', allow_null=True)
     parcial_2 = serializers.IntegerField(source='second_partial_absences', allow_null=True)
     examen_final = serializers.IntegerField(source='final_exam_absences', allow_null=True)
+    total = serializers.SerializerMethodField()
+
+    def get_total(self, grade):
+        return total_absences(grade)
 
 
 class GradeSerializer(serializers.Serializer):

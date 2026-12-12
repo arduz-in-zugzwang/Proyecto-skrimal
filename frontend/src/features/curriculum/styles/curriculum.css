@@ -424,6 +424,7 @@ html:has(.course-detail[open]) { overflow: hidden; }
 .course-history h3 { font-size: 1.15rem; font-weight: 750; }
 .course-history-summary { align-items: center; flex-wrap: wrap; margin: .65rem 0; }
 .course-history-summary > div { min-width: 0; max-width: 100%; }
+.course-history-totals { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem 1rem; }
 .course-history-summary label, .official-mark span { display: block; font-size: .82rem; }
 .course-history-summary select {
   display: block;
@@ -437,6 +438,8 @@ html:has(.course-detail[open]) { overflow: hidden; }
 }
 .course-history-summary p { margin: .3rem 0 0; font-size: .85rem; }
 .official-mark strong { display: block; font: bold 1.8rem/1.1 ui-monospace, monospace; }
+.absence-total > span { display: block; font-size: .78rem; }
+.absence-total strong { display: block; font: bold 1.4rem/1.1 ui-monospace, monospace; }
 .course-history table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .course-history th, .course-history td { padding: .4rem .2rem; text-align: center; border-bottom: 1px solid #ddd; }
 .course-history th:first-child { text-align: left; }

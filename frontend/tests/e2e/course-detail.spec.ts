@@ -15,13 +15,13 @@ const recent: CourseDetail['intentos'][number] = {
   id: 902, numero: 1, estado_registrado: 'cursado',
   periodo: { id: 12, nombre: 'SEGUNDO2026', inicio: '2026-07-13', fin: '2026-12-11' },
   calificacion: { notas: { parcial_1: 0, parcial_2: null, examen_final: 83, final: 64 },
-    faltas: { parcial_1: 2, parcial_2: 0, examen_final: null } },
+    faltas: { parcial_1: 2, parcial_2: 0, examen_final: null, total: 2 } },
 }
 const earlier: typeof recent = {
   id: 903, numero: 2, estado_registrado: 'reprobado',
   periodo: { id: 8, nombre: '2026-I', inicio: '2026-02-01', fin: '2026-06-30' },
   calificacion: { notas: { parcial_1: 21, parcial_2: 38, examen_final: 46, final: 0 },
-    faltas: { parcial_1: null, parcial_2: 1, examen_final: 3 } },
+    faltas: { parcial_1: null, parcial_2: 1, examen_final: 3, total: 4 } },
 }
 function detail(course: CurriculumCourse, attempts: typeof recent[] = []): CourseDetail {
   const latest = attempts[0]
@@ -95,7 +95,7 @@ const bg = (element: HTMLElement | SVGElement) => getComputedStyle(element).back
 test('consulta rápida conserva notas oficiales y descarta escenarios al cerrar', async ({ page }) => {
   const pending = { ...recent, calificacion: {
     notas: { parcial_1: 80, parcial_2: null, examen_final: null, final: null },
-    faltas: { parcial_1: 0, parcial_2: null, examen_final: null },
+    faltas: { parcial_1: 0, parcial_2: null, examen_final: null, total: 0 },
   } }
   await openBoard(page, (route, id) => route.fulfill({ json: id === first.id
     ? detail(first, [pending, earlier]) : detail(second) }))
@@ -112,6 +112,7 @@ test('consulta rápida conserva notas oficiales y descarta escenarios al cerrar'
   await expect(dialog.locator('.simulated-mark')).toContainText('Promedio final simulado: 93')
   await expect(dialog.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Notas', exact: true }) }).getByRole('cell')).toHaveText(['80', '100Simulado', '100Simulado'])
   await expect(dialog.locator('.official-mark')).toHaveText('Nota final oficial—Sin dato')
+  await expect(dialog.locator('.absence-total')).toHaveText('Faltas totales0')
   await dialog.getByLabel('Período académico').selectOption('903')
   await expect(dialog.getByRole('button', { name: 'Simular nota mínima final' })).toHaveCount(0)
   await dialog.getByLabel('Período académico').selectOption('902')
@@ -153,11 +154,13 @@ test('detalle de la tarjeta, intentos, Parcial 3 y estado general', async ({ pag
   await expect(cells('Notas')).toHaveText(['0', '—Sin dato', '83'])
   await expect(cells('Faltas')).toHaveText(['2', '0', '—Sin dato'])
   await expect(dialog.locator('.official-mark')).toHaveText('Nota final oficial64')
+  await expect(dialog.locator('.absence-total')).toHaveText('Faltas totales2')
   await selector.selectOption('903')
   await expect(selector.locator('option:checked')).toHaveText('2026-I · Intento 2')
   await expect(dialog.locator('.course-detail-status')).toHaveText('Estado · cursado')
   await expect(dialog.getByText('Estado del intento · reprobado')).toBeVisible()
   await expect(dialog.locator('.official-mark')).toHaveText('Nota final oficial0')
+  await expect(dialog.locator('.absence-total')).toHaveText('Faltas totales4')
   await expect(cells('Notas')).toHaveText(['21', '38', '46'])
   await expect(cells('Faltas')).toHaveText(['—Sin dato', '1', '3'])
   await page.keyboard.press('Escape')
@@ -234,6 +237,29 @@ test('carga, reintento y respuesta tardía al cambiar de nodo', async ({ page })
   await expect(dialog.getByText('2026-I · Intento 2')).toBeVisible()
   await expect(dialog.getByRole('table')).toHaveCount(0)
   await expect(dialog.getByText('Nota final oficial')).toHaveCount(0)
+  await expect(dialog.locator('.absence-total')).toHaveText('Faltas totales—Sin dato')
+})
+
+test('las faltas sin registrar siguen sin dato al guardar una fecha', async ({ page }) => {
+  const attempt = { ...recent, calificacion: {
+    notas: { parcial_1: 80, parcial_2: null, examen_final: null, final: null },
+    faltas: { parcial_1: null, parcial_2: null, examen_final: null, total: null },
+  } }
+  await openBoard(page, route => route.fulfill({ json: detail(first, [attempt]) }))
+  await page.route('**/academic-records/enrollments/902/dates/', route => {
+    const update = route.request().method() === 'PATCH'
+    if (update) expect(route.request().postDataJSON()).toEqual({ dates: { '2': '2026-12-10' } })
+    return route.fulfill({ json: { minimum: '2026-12-01', maximum: '2026-12-11',
+      partials: [{ number: 2, date: update ? '2026-12-10' : null, editable: true }] } })
+  })
+  await card(page).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Ingresar fechas' }).click()
+  await dialog.getByLabel('Fecha del parcial 2').fill('2026-12-10')
+  await dialog.getByRole('button', { name: 'Guardar fechas' }).click()
+  await expect(dialog.getByText('Fechas guardadas correctamente.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Volver al historial' }).click()
+  await expect(dialog.locator('.absence-total')).toHaveText('Faltas totales—Sin dato')
 })
 
 test('arrastrar conserva la malla y el diálogo respeta zoom y desplazamiento', async ({ page }) => {

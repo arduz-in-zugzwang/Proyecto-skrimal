@@ -64,7 +64,7 @@ export const courseDetailSchema = referenceSchema.extend({
     estado_registrado: statusSchema,
     calificacion: z.object({
       notas: partialsSchema.extend({ final: z.int().nullable() }),
-      faltas: partialsSchema,
+      faltas: partialsSchema.extend({ total: z.int().nonnegative().nullable() }),
     }).nullable(),
   })),
 })

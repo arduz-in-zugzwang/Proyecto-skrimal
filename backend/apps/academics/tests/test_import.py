@@ -1,4 +1,5 @@
 """Importación de notas desde la extensión: verifica y guarda en las tablas de academics."""
+from datetime import date
 from unittest import skipUnless
 
 from django.conf import settings
@@ -65,10 +66,14 @@ class ImportGradesTests(TestCase):
                               {'estudiante_en_pagina': NAME, 'gestiones': TERMS}, format='json').json()
         self.assertEqual((check['sugerida'], check['ignoradas']), ('00201', ['PREPA 2 - FÍSICA']))
 
+        # Si el período ya existe (seed_academic_data), se usan sus fechas, no unas por defecto.
+        seeded = AcademicPeriod.objects.create(name='PRIMERO2026', start_date=date(2026, 2, 2), end_date=date(2026, 6, 30))
         self.assertEqual(self.send().json()['importadas'], 4)
         self.send()  # importar otra vez actualiza, no duplica
         self.assertEqual(CourseEnrollment.objects.count(), 4)
-        self.assertEqual(set(AcademicPeriod.objects.values_list('name', flat=True)), {'2026-I', '2026-II'})
+        self.assertEqual(set(AcademicPeriod.objects.values_list('name', flat=True)), {'PRIMERO2026', 'SEGUNDO2026'})
+        self.assertEqual(AcademicPeriod.objects.get(pk=seeded.pk).end_date, date(2026, 6, 30))
+        self.assertTrue(CourseEnrollment.objects.filter(academic_period=seeded).exists())
         status = dict(CourseEnrollment.objects.values_list('curriculum_course__course__name', 'status'))
         self.assertEqual(status, {'Métodos Numéricos': EnrollmentStatus.PASSED, 'Algorítmica II': EnrollmentStatus.TAKEN,
                                   'Algorítmica I': EnrollmentStatus.PASSED, 'Física II': EnrollmentStatus.FAILED})

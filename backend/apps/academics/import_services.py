@@ -73,13 +73,16 @@ def term_key(term):
 
 
 def period_for(term):
-    """'SEGUNDO2026' -> período '2026-II' (lo crea si no existe)."""
+    """'SEGUNDO2026' -> período 'SEGUNDO2026', el mismo nombre que usa seed_academic_data.
+
+    Si el período ya existe se usan sus fechas; solo si no existe se crea con fechas aproximadas.
+    """
     kind, year = TERM_PATTERN.match(term).groups()
-    suffix, first_month, last_month, _ = TERMS[kind]
+    _, first_month, last_month, _ = TERMS[kind]
     year = int(year)
     last_day = 31 if last_month in (1, 7, 12) else 30
     period, _ = AcademicPeriod.objects.get_or_create(
-        name=f'{year}-{suffix}',
+        name=f'{kind}{year}',
         defaults={'start_date': date(year, first_month, 1), 'end_date': date(year, last_month, last_day)},
     )
     return period

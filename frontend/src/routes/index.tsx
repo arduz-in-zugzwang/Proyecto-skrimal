@@ -7,6 +7,7 @@ import { HomePage } from '../features/home/pages/HomePage'
 import { SwitchCareerPage } from '../features/profile/pages/SwitchCareerPage'
 import { CurriculumPage } from '../features/curriculum/pages/CurriculumPage'
 import { SimulationsPage } from '../features/simulations/SimulationsPage'
+import { NotificationsPage } from '../features/notifications/pages/NotificationsPage'
 import { PerformancePage } from '../features/performance/pages/PerformancePage'
 import { ForumPage } from '../features/forum/pages/ForumPage'
 import { ForumPostPage } from '../features/forum/pages/ForumPostPage'
@@ -19,6 +20,7 @@ export function AppRoutes() {
       <Route path="/inicio" element={<HomePage />} /><Route path="/mi-carrera" element={<CurriculumPage />} /><Route path="/perfil/carreras" element={<SwitchCareerPage />} />
       <Route path="/mi-carrera/simulaciones" element={<SimulationsPage />} />
       <Route path="/mi-carrera/trayectoria" element={<PerformancePage />} />
+      <Route path="/notificaciones" element={<NotificationsPage />} />
       <Route path="/foro" element={<ForumPage />} /><Route path="/foro/:id" element={<ForumPostPage />} />
     </Route></Route>
     <Route path="*" element={<Navigate to="/acceso" replace />} />

@@ -80,14 +80,17 @@ function AttemptGrades({ attempt }: { attempt: CourseDetail['intentos'][number] 
   </>
 }
 
-function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
+export function AcademicHistory({ attempts, renderGrades }: {
+  attempts: CourseDetail['intentos']
+  renderGrades?: (attempt: CourseDetail['intentos'][number] | undefined, isLatest: boolean) => ReactNode
+}) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const attempt = attempts.find(item => item.id === selectedId) ?? attempts[0]
   const grade = attempt?.calificacion
 
   return <section className="course-history" aria-label="Historial académico">
     <h3>Historial académico</h3>
-    {!attempt ? <p>Sin inscripciones registradas para esta materia.</p> : <>
+    {!attempt ? <><p>Sin inscripciones registradas para esta materia.</p>{renderGrades?.(undefined, true)}</> : <>
       <div className="course-history-summary">
         <div>
           {attempts.length > 1 ? <label>Período académico
@@ -103,7 +106,7 @@ function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
           <span>Nota final oficial</span><strong>{recordedValue(grade.notas.final)}</strong>
         </div>}
       </div>
-      <AttemptGrades key={attempt.id} attempt={attempt} />
+      {renderGrades ? renderGrades(attempt, attempt.id === attempts[0]?.id) : <AttemptGrades key={attempt.id} attempt={attempt} />}
     </>}
   </section>
 }

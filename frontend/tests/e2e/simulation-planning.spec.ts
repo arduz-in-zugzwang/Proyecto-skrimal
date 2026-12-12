@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test'
 import { createSimulation, accreditedCourses, savedGradeScenario } from '../../src/features/simulations/simulationStorage'
 import { validatePlanning, prerequisitePairs } from '../../src/features/simulations/simulationValidation'
 import type { ActiveCurriculum } from '../../src/types/curriculum'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { SimulationGradePanel } from '../../src/features/simulations/SimulationGradePanel'
+import type { CourseDetail } from '../../src/types/curriculum'
 
 test('copia la distribución personal y conserva convalidaciones sin sumarlas a la carga', () => {
   const curriculum: ActiveCurriculum = {
@@ -61,4 +65,27 @@ test('los escenarios conservan objetivo, parciales y base oficial al serializar'
   expect(scenario.recorded).toEqual([80, null, null])
   expect(scenario.target).toBe(70)
   expect(savedGradeScenario.safeParse({ ...scenario, target: 101 }).success).toBe(false)
+})
+
+test('el detalle de simulación conserva historial y selector sin permitir fechas', () => {
+  const detail: CourseDetail = {
+    id: 1, materia_id: 1, codigo: 'A', nombre: 'Materia', creditos: 4, semestre_original: 1,
+    descripcion: null, prerrequisitos: [], sucesoras: [], estado_resumen: null,
+    intentos: [1, 2].map(id => ({
+      id, numero: id, estado_registrado: 'cursado',
+      periodo: { id, nombre: `Periodo ${id}`, inicio: '2026-01-01', fin: '2026-12-31' },
+      calificacion: { notas: { parcial_1: 80, parcial_2: null, examen_final: null, final: null },
+        faltas: { parcial_1: 0, parcial_2: null, examen_final: null } },
+    })),
+  }
+  const render = () => renderToStaticMarkup(createElement(SimulationGradePanel, { detail, onChange: () => {} }))
+  let html = render()
+  for (const text of ['Historial académico', 'Período académico', 'Periodo 1', 'Periodo 2',
+    'Nota final oficial', 'Parcial 1', 'Faltas', 'Nota objetivo', 'Simular nota mínima final']) expect(html).toContain(text)
+  expect(html).not.toContain('Ingresar fechas')
+  detail.intentos[0].calificacion!.notas.final = 90
+  html = render()
+  expect(html).toContain('Nota final oficial')
+  expect(html).not.toContain('Nota objetivo')
+  expect(html).not.toContain('Simular nota mínima final')
 })

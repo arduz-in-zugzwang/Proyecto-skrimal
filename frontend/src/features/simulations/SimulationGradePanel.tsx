@@ -3,19 +3,31 @@ import type { CourseDetail } from '../../types/curriculum'
 import { authenticatedGet } from '../../api/authenticated'
 import { readableError } from '../../api/client'
 import { savedGradeScenario, type SavedGradeScenario } from './simulationStorage'
+import { AcademicHistory } from '../curriculum/components/CourseDetailDialog'
 
 export function SimulationGradePanel({ detail, saved, onChange }: {
   detail: CourseDetail
   saved?: SavedGradeScenario | null
   onChange: (value: SavedGradeScenario | null) => void
 }) {
-  const latest = detail.intentos[0]
+  return <AcademicHistory attempts={detail.intentos} renderGrades={(attempt, isLatest) =>
+    <SimulationAttemptGrades key={attempt?.id ?? 'pending'} detail={detail} attempt={attempt}
+      isLatest={isLatest} saved={saved} onChange={onChange} />} />
+}
+
+function SimulationAttemptGrades({ detail, attempt: latest, isLatest, saved, onChange }: {
+  detail: CourseDetail
+  attempt?: CourseDetail['intentos'][number]
+  isLatest: boolean
+  saved?: SavedGradeScenario | null
+  onChange: (value: SavedGradeScenario | null) => void
+}) {
   const grade = latest?.calificacion
   const keys = ['parcial_1', 'parcial_2', 'examen_final'] as const
   const recorded = keys.map(key => grade?.notas[key] ?? null)
   const finished = detail.intentos.some(item => ['aprobado', 'convalidado', 'suficiencia'].includes(item.estado_registrado)) ||
     (!!latest && (latest.estado_registrado !== 'cursado' || grade?.notas.final != null))
-  const editable = !finished && recorded.includes(null)
+  const editable = isLatest && !finished && recorded.includes(null)
   const stale = !!saved && saved.recorded.some((value, index) => value !== recorded[index])
   const scenario = !stale && editable ? saved : null
   const [target, setTarget] = useState(String(saved?.target ?? 60))
@@ -44,12 +56,9 @@ export function SimulationGradePanel({ detail, saved, onChange }: {
       if (!task.signal.aborted) setBusy(false)
     }
   }
-  return <section className="course-history" aria-label="Notas y escenario de simulación">
-    <h3>Notas oficiales y simuladas</h3>
-    {latest && <p>{latest.periodo.nombre} · Intento {latest.numero}</p>}
-    <div className="official-mark"><span>Nota final oficial</span><strong>{grade?.notas.final ?? '—'}</strong></div>
+  return <>
     <table aria-label="Notas e inasistencias del intento">
-      <thead><tr><th>Evaluación</th>{keys.map((key, index) => <th key={key}>Parcial {index + 1}</th>)}</tr></thead>
+      <thead><tr><th scope="col">Evaluación</th>{keys.map((key, index) => <th scope="col" key={key}>Parcial {index + 1}</th>)}</tr></thead>
       <tbody><tr><th scope="row">Notas</th>{recorded.map((value, index) => <td key={index}>
         {value !== null ? value : scenario ? <span className="simulated-grade"><strong>{scenario.values[index]}</strong><small>Simulado</small></span> : '—'}
       </td>)}</tr>
@@ -72,8 +81,8 @@ export function SimulationGradePanel({ detail, saved, onChange }: {
       <p>Azul = simulación. Las notas oficiales no se modifican.</p>
       <button type="button" onClick={() => onChange(null)}>Quitar cálculo simulado</button>
     </div>}
-    {saved && (stale || finished) && <p role="status">El cálculo anterior se conserva como referencia
+    {saved && isLatest && (stale || finished) && <p role="status">El cálculo anterior se conserva como referencia
       (objetivo {saved.target}, promedio {saved.average}), pero hay datos oficiales actualizados. {editable ? 'Vuelve a calcular.' : 'Se muestran las notas oficiales.'}</p>}
     {editable && <p className="quick-grade-note">Este cálculo forma parte de la simulación. Guarda la simulación para conservarlo.</p>}
-  </section>
+  </>
 }

@@ -15,9 +15,14 @@ import { getAreaColor } from '../utils/areaColors'
 import { CourseCard, type BoardCourse } from './CourseCard'
 import { CourseDetailDialog } from './CourseDetailDialog'
 
+export interface CourseDetailContext {
+  userId: number
+  activeCode: string
+}
+
 interface CurriculumBoardProps {
   semesters: (Omit<CurriculumSemester, 'materias'> & { materias: BoardCourse[] })[]
-  detailContext?: { userId: number; activeCode: string }
+  detailContext?: CourseDetailContext
   prerequisites: CurriculumPrerequisite[]
   onSelectCourse?: (courseId: number) => void
   canDragCourse?: (courseId: number) => boolean
@@ -519,9 +524,9 @@ export function CurriculumBoard({
   const markerPrefix = useId().replace(/:/g, '')
 
   const [routes, setRoutes] = useState<Route[]>([])
-  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null)
-  const selectedCourse = selectedCourseId === null ? undefined :
-    semesters.flatMap(semester => semester.materias).find(course => course.id === selectedCourseId)
+  const [selection, setSelection] = useState<{ id: number; showDetail: boolean } | null>(null)
+  const detailCourse = !selection?.showDetail ? undefined :
+    semesters.flatMap(semester => semester.materias).find(course => course.id === selection.id)
   const [zoom, setZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
   const [dropSemester, setDropSemester] = useState<number | null>(null)
@@ -872,9 +877,9 @@ export function CurriculumBoard({
                   {semester.materias.map(course => <CourseCard
                     key={course.id}
                     course={course}
-                    selected={selectedCourseId === course.id}
+                    selected={selection?.id === course.id}
                     onSelect={courseId => {
-                      setSelectedCourseId(courseId)
+                      setSelection({ id: courseId, showDetail: Boolean(detailContext) })
                       onSelectCourse?.(courseId)
                     }}
                     registerElement={registerElement}
@@ -891,14 +896,14 @@ export function CurriculumBoard({
           </div>
         </div>}
     </div>
-    {detailContext && selectedCourse && <CourseDetailDialog
-      key={selectedCourse.id}
-      course={selectedCourse}
+    {detailContext && detailCourse && <CourseDetailDialog
+      key={detailCourse.id}
+      course={detailCourse}
       userId={detailContext.userId}
       activeCode={detailContext.activeCode}
       onClose={() => {
-        setSelectedCourseId(null)
-        cardElements.current.get(selectedCourse.id)?.focus({ preventScroll: true })
+        setSelection(null)
+        cardElements.current.get(detailCourse.id)?.focus({ preventScroll: true })
       }}
     />}
   </>

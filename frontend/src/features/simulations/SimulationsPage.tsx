@@ -6,6 +6,7 @@ import { readableError } from '../../api/client'
 import { endpoints } from '../../api/endpoints'
 import { useAcademicContext } from '../../stores/academicContextStore'
 import { useAccess } from '../../stores/authStore'
+import type { CourseDetailContext } from '../curriculum/components/CurriculumBoard'
 import { getActiveCurriculum } from '../curriculum/services/curriculumApi'
 import { SimulationEditor } from './SimulationEditor'
 import { SimulationGallery } from './SimulationGallery'
@@ -34,7 +35,7 @@ function loadSaved(scope: string) {
   }
 }
 
-function SimulationWorkspace({ scope, career, code }: { scope: string; career: string; code: string }) {
+function SimulationWorkspace({ scope, career, detailContext }: { scope: string; career: string; detailContext: CourseDetailContext }) {
   const [saved, setSaved] = useState(() => loadSaved(scope))
   const [editing, setEditing] = useState<{ simulation: Simulation; lockedCourses: ReadonlySet<number> | null; failedAttempts: number | null } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -152,12 +153,12 @@ function SimulationWorkspace({ scope, career, code }: { scope: string; career: s
 
   return <section className="simulations-page">
     <div className="simulations-heading">
-      <div><h1>Ver simulaciones</h1><p>{career} · Código {code}</p></div>
+      <div><h1>Ver simulaciones</h1><p>{career} · Código {detailContext.activeCode}</p></div>
       <Link to="/mi-carrera">Volver a Mi Carrera</Link>
     </div>
     {saved.error && <p role="alert">{saved.error}</p>}
     {error && <p role="alert">{error}</p>}
-    {editing ? <SimulationEditor key={editing.simulation.id} simulation={editing.simulation}
+    {editing ? <SimulationEditor key={editing.simulation.id} simulation={editing.simulation} detailContext={detailContext}
       lockedCourses={editing.lockedCourses} failedAttempts={editing.failedAttempts} onSave={commit}
       onClose={() => { setEditing(null); setError('') }} />
       : <SimulationGallery simulations={saved.simulations} available={saved.available} loading={loading}
@@ -172,5 +173,6 @@ export function SimulationsPage() {
   if (!account || !context) return <p>No hay una carrera académica activa.</p>
 
   const scope = simulationScope(account.id, context)
-  return <SimulationWorkspace key={scope} scope={scope} career={context.carrera} code={context.codigo} />
+  return <SimulationWorkspace key={scope} scope={scope} career={context.carrera}
+    detailContext={{ userId: account.id, activeCode: context.codigo }} />
 }

@@ -1,6 +1,14 @@
 import { authenticatedGet } from '../../../api/authenticated'
 import { endpoints } from '../../../api/endpoints'
-import type { ForumPost, ForumPostDetail } from '../../../types/forum'
+import type { ForumCourse, ForumPost, ForumPostDetail } from '../../../types/forum'
+
+export function getForumCourses(signal: AbortSignal) {
+  return authenticatedGet<ForumCourse[]>('/forum/courses/', signal)
+}
+
+export function createForumPost(data: { materia: number; titulo: string; contenido: string }, signal: AbortSignal) {
+  return authenticatedGet<ForumPost>(endpoints.forumPosts, signal, { method: 'POST', body: JSON.stringify(data) })
+}
 
 export function getForumPosts(courseName: string, signal: AbortSignal) {
   const query = courseName ? '?materia=' + encodeURIComponent(courseName) : ''

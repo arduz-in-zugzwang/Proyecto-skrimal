@@ -11,6 +11,7 @@ import { NotificationsPage } from '../features/notifications/pages/Notifications
 import { PerformancePage } from '../features/performance/pages/PerformancePage'
 import { ForumPage } from '../features/forum/pages/ForumPage'
 import { ForumPostPage } from '../features/forum/pages/ForumPostPage'
+import { CreatePostPage } from '../features/forum/pages/CreatePostPage'
 import { ProtectedRoute } from './ProtectedRoute'
 
 export function AppRoutes() {
@@ -21,7 +22,7 @@ export function AppRoutes() {
       <Route path="/mi-carrera/simulaciones" element={<SimulationsPage />} />
       <Route path="/mi-carrera/trayectoria" element={<PerformancePage />} />
       <Route path="/notificaciones" element={<NotificationsPage />} />
-      <Route path="/foro" element={<ForumPage />} /><Route path="/foro/:id" element={<ForumPostPage />} />
+      <Route path="/foro" element={<ForumPage />} /><Route path="/foro/crear" element={<CreatePostPage />} /><Route path="/foro/:id" element={<ForumPostPage />} />
     </Route></Route>
     <Route path="*" element={<Navigate to="/acceso" replace />} />
   </Routes>

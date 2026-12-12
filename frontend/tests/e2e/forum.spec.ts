@@ -9,6 +9,43 @@ const posts = [
     materia: fisica, autor: 'Sofia Arduz Rengel', fecha: '2026-11-20T15:00:00Z' },
 ]
 
+test('crea una publicación, valida campos y permite volver o cancelar', async ({ page }) => {
+  const context = { codigo: '00201', carrera: 'Sistemas', id_malla: 1, malla: 'Malla A' }
+  await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {
+    usuario: { id: 10, nombre: 'Demo' }, access: 'solo-prueba', expires_at: Date.now() / 1000 + 900,
+    contexto: context, codigos: [context],
+  } }))
+  await page.route('**/api/v1/forum/courses/', route => route.fulfill({ json: [fisica] }))
+  const created: typeof posts = []
+  await page.route('**/api/v1/forum/posts/', route => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toEqual({ materia: 7, titulo: 'Duda', contenido: 'Mi pregunta' })
+      created.push({ id: 90, titulo: 'Duda', contenido: 'Mi pregunta', materia: fisica, autor: 'Demo', fecha: '2026-12-12T15:00:00Z' })
+      return route.fulfill({ status: 201, json: created[0] })
+    }
+    return route.fulfill({ json: created })
+  })
+  await page.goto('/foro')
+  await page.getByRole('link', { name: '＋ Crear' }).click()
+  await expect(page.getByRole('heading', { name: 'Crear publicación' })).toBeVisible()
+  await page.getByRole('link', { name: 'Volver al foro' }).click()
+  await page.getByRole('link', { name: '＋ Crear' }).click()
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await page.getByRole('link', { name: '＋ Crear' }).click()
+  const publish = page.getByRole('button', { name: 'Publicar', exact: true })
+  await expect(publish).toBeDisabled()
+  await page.getByLabel('Materia *').selectOption('7')
+  await page.getByLabel('Título *').fill('Duda')
+  await page.getByLabel('Contenido *').fill('   ')
+  await expect(publish).toBeDisabled()
+  await page.getByLabel('Contenido *').fill('Mi pregunta')
+  await publish.click()
+  await expect(page).toHaveURL(/\/foro$/)
+  await expect(page.getByRole('status')).toContainText('Publicación creada correctamente.')
+  await expect(page.locator('.forum-card')).toContainText('Duda')
+  await expect(page.locator('.forum-card')).toContainText('Física I')
+})
+
 test('muestra el foro, filtra por materia y abre una publicación con sus comentarios', async ({ page }) => {
   const context = { codigo: '00201', carrera: 'Sistemas', id_malla: 1, malla: 'Malla A' }
   await page.route('**/api/v1/auth/**', route => route.fulfill({ json: {

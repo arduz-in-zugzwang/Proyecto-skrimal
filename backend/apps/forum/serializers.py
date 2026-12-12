@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
 
+class CreatePostSerializer(serializers.Serializer):
+    materia = serializers.IntegerField(min_value=1)
+    titulo = serializers.CharField(max_length=250, allow_blank=False, trim_whitespace=True)
+    contenido = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+
 class CourseSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     nombre = serializers.CharField(source='name')

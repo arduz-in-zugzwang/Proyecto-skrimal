@@ -57,7 +57,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
         id: 101, numero: 1, estado_registrado: 'aprobado',
         periodo: { id: 1, nombre: 'PRIMERO2026', inicio: '2026-02-02', fin: '2026-06-26' },
         calificacion: { notas: { parcial_1: 0, parcial_2: 81, examen_final: 83, final: official },
-          faltas: { parcial_1: 0, parcial_2: 1, examen_final: 0 } },
+          faltas: { parcial_1: 2, parcial_2: 1, examen_final: 3, total: 6 } },
       }] : [],
     } })
   })
@@ -183,6 +183,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   await trajectory.getByRole('button', { name: /Algorítmica/ }).click()
   const trajectoryDetail = page.getByRole('dialog', { name: 'Algorítmica' })
   await expect(trajectoryDetail.locator('.official-mark strong')).toHaveText('78')
+  await expect(trajectoryDetail.locator('.absence-total')).toHaveText('Faltas totales6')
   await trajectoryDetail.getByRole('button', { name: 'Cerrar detalle de materia' }).click()
   await expect(plan.locator('.curriculum-prerequisite-path')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Quitar semestre' })).toBeDisabled()
@@ -192,6 +193,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
   const detail = page.getByRole('dialog', { name: 'Algorítmica' })
   await expect(detail.getByText('Semestre original 1')).toBeVisible()
   await expect(detail.locator('.official-mark strong')).toHaveText('78')
+  await expect(detail.locator('.absence-total')).toHaveText('Faltas totales6')
   await expect(detail.getByText('PRIMERO2026 · Intento 1')).toBeVisible()
   await detail.getByRole('button', { name: 'Cerrar detalle de materia' }).click()
   await expect(card).toBeFocused()

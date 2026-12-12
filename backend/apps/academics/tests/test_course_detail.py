@@ -99,7 +99,7 @@ class CourseDetailTests(TestCase):
             {'id': latest.pk, 'numero': 1, 'estado_registrado': 'cursado',
              'periodo': {'id': self.late.pk, 'nombre': 'SEGUNDO2026', 'inicio': '2026-07-13', 'fin': '2026-12-11'},
              'calificacion': {'notas': {'parcial_1': 0, 'parcial_2': None, 'examen_final': 76, 'final': 62},
-                              'faltas': {'parcial_1': 0, 'parcial_2': 2, 'examen_final': None}}},
+                              'faltas': {'parcial_1': 0, 'parcial_2': 2, 'examen_final': None, 'total': 2}}},
             {'id': older.pk, 'numero': 2, 'estado_registrado': 'retirado',
              'periodo': {'id': self.early.pk, 'nombre': 'PRIMERO2026', 'inicio': '2026-02-02', 'fin': '2026-06-30'},
              'calificacion': None},
@@ -107,6 +107,23 @@ class CourseDetailTests(TestCase):
         Grade.objects.create(enrollment=older)
         empty_grade = self.detail(self.node).json()['intentos'][1]['calificacion']
         self.assertTrue(all(value is None for fields in empty_grade.values() for value in fields.values()))
+        self.assertIsNone(empty_grade['faltas']['total'])
+
+    def test_absence_totals_are_independent_for_each_attempt(self):
+        older = self.enroll(self.early, 1, EnrollmentStatus.FAILED)
+        latest = self.enroll(self.late, 2, EnrollmentStatus.TAKEN)
+        Grade.objects.create(enrollment=older, first_partial_absences=2, second_partial_absences=1,
+                             final_exam_absences=3)
+        Grade.objects.create(enrollment=latest, first_partial_absences=0, second_partial_absences=0,
+                             final_exam_absences=0)
+
+        response = self.detail(self.node)
+        self.assertEqual(response.status_code, 200)
+        by_attempt = {item['id']: item['calificacion']['faltas'] for item in response.json()['intentos']}
+        self.assertEqual(by_attempt, {
+            older.pk: {'parcial_1': 2, 'parcial_2': 1, 'examen_final': 3, 'total': 6},
+            latest.pk: {'parcial_1': 0, 'parcial_2': 0, 'examen_final': 0, 'total': 0},
+        })
 
     def test_period_aliases_and_deterministic_date_ties(self):
         def period(name, end):

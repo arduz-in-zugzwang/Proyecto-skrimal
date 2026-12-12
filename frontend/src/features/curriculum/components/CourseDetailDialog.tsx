@@ -103,9 +103,14 @@ export function AcademicHistory({ attempts, renderGrades, readOnly }: {
           </label> : <strong>{attempt.periodo.nombre} · Intento {attempt.numero}</strong>}
           <p>Estado del intento · <span className="course-status-value">{attempt.estado_registrado}</span></p>
         </div>
-        {grade && <div className="official-mark">
-          <span>Nota final oficial</span><strong>{recordedValue(grade.notas.final)}</strong>
-        </div>}
+        <div className="course-history-totals">
+          {grade && <div className="official-mark">
+            <span>Nota final oficial</span><strong>{recordedValue(grade.notas.final)}</strong>
+          </div>}
+          <div className="absence-total">
+            <span>Faltas totales</span><strong>{recordedValue(grade?.faltas.total ?? null)}</strong>
+          </div>
+        </div>
       </div>
       {renderGrades ? renderGrades(attempt, attempt.id === attempts[0]?.id) : <AttemptGrades key={attempt.id} attempt={attempt} readOnly={readOnly} />}
     </>}

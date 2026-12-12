@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import type { ActiveCurriculum } from '../../types/curriculum'
 import { CurriculumBoard, type CourseDetailContext } from '../curriculum/components/CurriculumBoard'
+import { getPersonalCurriculum } from '../curriculum/services/curriculumApi'
 import '../curriculum/styles/curriculum.css'
 import { SIMULATION_NAME_LIMIT, isTransferred, type Simulation } from './simulationStorage'
 import { SimulationDialog } from './SimulationDialog'
+import { SimulationGradePanel } from './SimulationGradePanel'
 import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning, type PlanningIssue } from './simulationValidation'
 
 interface SimulationEditorProps {
   simulation: Simulation
   detailContext: CourseDetailContext
+  initialTrajectory?: ActiveCurriculum
+  scope: string
   lockedCourses: ReadonlySet<number> | null
   failedAttempts: number | null
   onSave: (simulation: Simulation) => boolean
@@ -20,7 +26,37 @@ type SimulationHistory = {
   future: Simulation[]
 }
 
-export function SimulationEditor({ simulation, detailContext, lockedCourses, failedAttempts, onSave, onClose }: SimulationEditorProps) {
+export function SimulationEditor({
+  simulation, detailContext, initialTrajectory, scope, lockedCourses, failedAttempts, onSave, onClose,
+}: SimulationEditorProps) {
+  const trajectoryId = useId()
+  const preferenceKey = `skrimal:trajectory-visible:${scope}`
+  const [showTrajectory, setShowTrajectory] = useState(() => {
+    try {
+      return window.localStorage.getItem(preferenceKey) !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const trajectoryQuery = useQuery({
+    queryKey: ['simulation-trajectory', scope],
+    queryFn: ({ signal }) => getPersonalCurriculum(signal),
+    enabled: !initialTrajectory,
+  })
+  const trajectory = initialTrajectory ?? trajectoryQuery.data
+  const trajectoryPositions = useMemo(() => new Map(trajectory?.semestres.flatMap(semester =>
+    semester.materias.map(course => [course.id, semester] as const),
+  )), [trajectory])
+
+  function toggleTrajectory() {
+    const visible = !showTrajectory
+    setShowTrajectory(visible)
+    try {
+      window.localStorage.setItem(preferenceKey, String(visible))
+    } catch {
+      // La comparación sigue disponible aunque el navegador bloquee el almacenamiento.
+    }
+  }
   const [history, setHistory] = useState<SimulationHistory>({ past: [], present: simulation, future: [] })
   const [name, setName] = useState(simulation.name)
   const [hasSaved, setHasSaved] = useState(Boolean(simulation.name))
@@ -52,19 +88,25 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
   const canReset = Boolean(originalSemesters && lockedCourses && canEdit &&
     draft.courses.every(course => course.originalSemester !== undefined) &&
     (canRemoveExtraOnReset || draft.courses.some(course =>
-      (!lockedCourses.has(course.id) && course.semester !== course.originalSemester) || course.hypothetical !== null,
+      (!lockedCourses.has(course.id) && course.semester !== course.originalSemester) || course.hypothetical !== null || !!course.scenario,
     )))
   const semesters = useMemo(() => draft.semesters.map(semester => ({
     id: semester,
     numero: semester,
     etiqueta: draft.curriculum?.labels?.[String(semester)],
-    materias: draft.courses.filter(course => course.semester === semester).map(course => ({
-      id: course.id,
-      nombre: course.name,
-      codigo: course.code,
-      area: { nombre: course.area },
-    })),
-  })), [draft.semesters, draft.courses, draft.curriculum])
+    materias: draft.courses.filter(course => course.semester === semester).map(course => {
+      const origin = trajectoryPositions.get(course.id)
+      return {
+        id: course.id,
+        nombre: course.name,
+        codigo: course.code,
+        area: { nombre: course.area },
+        movedFrom: origin && origin.numero !== semester
+          ? origin.etiqueta ?? `Semestre ${origin.numero}`
+          : undefined,
+      }
+    }),
+  })), [draft.semesters, draft.courses, draft.curriculum, trajectoryPositions])
 
   const save = useCallback(() => {
     if (!validName || !canSavePlan) return
@@ -162,6 +204,7 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
       ...course,
       semester: lockedCourses.has(course.id) ? course.semester : course.originalSemester ?? course.semester,
       hypothetical: null,
+      scenario: null,
     }))
     const occupied = new Set(courses.map(course => course.semester))
     const candidate = {
@@ -255,30 +298,57 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
           Puedes mover materias y guardar con este aviso.
         </p>}
         </section>}
-      <div className="curriculum-page simulation-curriculum">
-        <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
-          detailContext={editMode ? undefined : detailContext}
-          onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
-          onMoveCourse={editMode ? moveCourse : undefined}
-          semesterSummary={hasCatalogData ? semester => {
-            const credits = planning.semesters.get(semester)?.credits ?? 0
-            const missing = MIN_CREDITS - credits
-            return <>
-              {credits} / {MAX_CREDITS} créditos
-              {!!planning.semesters.get(semester)?.recognized && <span>
-                {' · '}{planning.semesters.get(semester)?.recognized} créditos convalidados (fuera de la carga)
-              </span>}
-              {planning.underMinimum.has(semester) && <span className="simulation-semester-warning">
-                {missing === 1 ? 'Falta 1 crédito para llegar al mínimo' : `Faltan ${missing} créditos para llegar al mínimo`}
-              </span>}
-            </>
-          } : undefined}
-          toolbarStart={<div className="simulation-board-modes" role="group" aria-label="Modo de la malla">
-            <button type="button" aria-pressed={!editMode} onClick={() => { setEditMode(false); setBlockedIssues([]) }}>Explorar malla</button>
-            <button type="button" aria-pressed={editMode} disabled={!canEdit}
-              onClick={() => setEditMode(true)}>Mover materias</button>
-          </div>}
-        />
+      <button type="button" className="secondary" aria-expanded={showTrajectory} aria-controls={trajectoryId}
+        onClick={toggleTrajectory}>
+        {showTrajectory ? 'Ocultar mi trayectoria' : 'Mostrar mi trayectoria'}
+      </button>
+      <div className={`simulation-comparison${showTrajectory ? ' is-expanded' : ''}`}>
+        <section className="simulation-trajectory" id={trajectoryId} aria-label="Mi trayectoria" hidden={!showTrajectory}>
+          {showTrajectory && <>
+            <h2>Mi trayectoria actual</h2>
+            {trajectory && <div className="curriculum-page simulation-curriculum">
+              <CurriculumBoard semesters={trajectory.semestres} prerequisites={trajectory.prerrequisitos}
+                detailContext={{ ...detailContext, readOnly: true }} />
+            </div>}
+            {!initialTrajectory && trajectoryQuery.isError && <div role="alert">
+              <p>No se pudo actualizar tu trayectoria.</p>
+              <button type="button" onClick={() => void trajectoryQuery.refetch()}>Reintentar</button>
+            </div>}
+            {!trajectory && trajectoryQuery.isPending && <p role="status">Cargando tu trayectoria…</p>}
+          </>}
+        </section>
+        <section className="simulation-plan" aria-label="Simulación">
+          <h2>Simulación</h2>
+          <div className="curriculum-page simulation-curriculum">
+            <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
+              detailContext={editMode ? undefined : { ...detailContext, renderSimulation: detail =>
+                <SimulationGradePanel key={detail.id} detail={detail}
+                  saved={draft.courses.find(course => course.id === detail.id)?.scenario}
+                  onChange={scenario => record(previous => ({ ...previous, courses: previous.courses.map(course =>
+                    course.id === detail.id ? { ...course, scenario, hypothetical: scenario?.possible ? scenario.average : null } : course) }))} /> }}
+              onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
+              onMoveCourse={editMode ? moveCourse : undefined}
+              semesterSummary={hasCatalogData ? semester => {
+                const credits = planning.semesters.get(semester)?.credits ?? 0
+                const missing = MIN_CREDITS - credits
+                return <>
+                  {credits} / {MAX_CREDITS} créditos
+                  {!!planning.semesters.get(semester)?.recognized && <span>
+                    {' · '}{planning.semesters.get(semester)?.recognized} créditos convalidados (fuera de la carga)
+                  </span>}
+                  {planning.underMinimum.has(semester) && <span className="simulation-semester-warning">
+                    {missing === 1 ? 'Falta 1 crédito para llegar al mínimo' : `Faltan ${missing} créditos para llegar al mínimo`}
+                  </span>}
+                </>
+              } : undefined}
+              toolbarStart={<div className="simulation-board-modes" role="group" aria-label="Modo de la malla">
+                <button type="button" aria-pressed={!editMode} onClick={() => { setEditMode(false); setBlockedIssues([]) }}>Explorar malla</button>
+                <button type="button" aria-pressed={editMode} disabled={!canEdit}
+                  onClick={() => setEditMode(true)}>Mover materias</button>
+              </div>}
+            />
+          </div>
+        </section>
       </div>
     </form>
     {confirmReset && <SimulationDialog titleId="simulation-reset-title" onClose={() => setConfirmReset(false)}>

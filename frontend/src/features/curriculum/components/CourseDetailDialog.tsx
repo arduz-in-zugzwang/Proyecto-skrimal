@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, readableError } from '../../../api/client'
 import type { CourseDetail } from '../../../types/curriculum'
@@ -14,7 +14,7 @@ function recordedValue(value: number | null) {
   return value ?? <><span aria-hidden="true">—</span><span className="sr-only">Sin dato</span></>
 }
 
-function AttemptGrades({ attempt }: { attempt: CourseDetail['intentos'][number] }) {
+function AttemptGrades({ attempt, readOnly }: { attempt: CourseDetail['intentos'][number]; readOnly?: boolean }) {
   const grade = attempt.calificacion
   const grades = partials.map(key => grade?.notas[key] ?? null)
   const [mode, setMode] = useState<'minimum' | 'maximum' | null>(null)
@@ -58,7 +58,7 @@ function AttemptGrades({ attempt }: { attempt: CourseDetail['intentos'][number] 
         <tr><th scope="row">Faltas</th>{partials.map(key => <td key={key}>{recordedValue(grade?.faltas[key] ?? null)}</td>)}</tr>
       </tbody>
     </table> : <p>No hay calificaciones registradas para este intento.</p>}
-    {grades.includes(null) && <div className="quick-grade-simulation">
+    {!readOnly && grades.includes(null) && <div className="quick-grade-simulation">
     <div className="quick-grade-actions">
       <button type="button" disabled={loading} aria-pressed={mode === 'minimum'} onClick={() => void simulate('minimum')}>Simular nota mínima final</button>
       <button type="button" disabled={loading || attempt.estado_registrado !== 'cursado' || grade?.notas.final != null}
@@ -80,14 +80,18 @@ function AttemptGrades({ attempt }: { attempt: CourseDetail['intentos'][number] 
   </>
 }
 
-function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
+export function AcademicHistory({ attempts, renderGrades, readOnly }: {
+  attempts: CourseDetail['intentos']
+  renderGrades?: (attempt: CourseDetail['intentos'][number] | undefined, isLatest: boolean) => ReactNode
+  readOnly?: boolean
+}) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const attempt = attempts.find(item => item.id === selectedId) ?? attempts[0]
   const grade = attempt?.calificacion
 
   return <section className="course-history" aria-label="Historial académico">
     <h3>Historial académico</h3>
-    {!attempt ? <p>Sin inscripciones registradas para esta materia.</p> : <>
+    {!attempt ? <><p>Sin inscripciones registradas para esta materia.</p>{renderGrades?.(undefined, true)}</> : <>
       <div className="course-history-summary">
         <div>
           {attempts.length > 1 ? <label>Período académico
@@ -103,7 +107,7 @@ function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
           <span>Nota final oficial</span><strong>{recordedValue(grade.notas.final)}</strong>
         </div>}
       </div>
-      <AttemptGrades key={attempt.id} attempt={attempt} />
+      {renderGrades ? renderGrades(attempt, attempt.id === attempts[0]?.id) : <AttemptGrades key={attempt.id} attempt={attempt} readOnly={readOnly} />}
     </>}
   </section>
 }
@@ -125,9 +129,11 @@ interface CourseDetailDialogProps {
   userId: number
   activeCode: string
   onClose: () => void
+  readOnly?: boolean
+  renderSimulation?: (detail: CourseDetail) => ReactNode
 }
 
-export function CourseDetailDialog({ course, userId, activeCode, onClose }: CourseDetailDialogProps) {
+export function CourseDetailDialog({ course, userId, activeCode, onClose, renderSimulation, readOnly }: CourseDetailDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const query = useQuery({
@@ -166,7 +172,7 @@ export function CourseDetailDialog({ course, userId, activeCode, onClose }: Cour
       <button type="button" onClick={() => void query.refetch()}>Reintentar</button>
     </div>}
     {detail && <>
-      <AcademicHistory attempts={detail.intentos} />
+      {renderSimulation ? renderSimulation(detail) : <AcademicHistory attempts={detail.intentos} readOnly={readOnly} />}
       <section className="course-information">
         <h3>Información de la materia</h3>
         <p>{detail.descripcion?.trim() || 'Descripción no disponible.'}</p>

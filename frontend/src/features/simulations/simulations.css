@@ -1,7 +1,12 @@
+main.workspace:has(> .simulations-page) {
+  max-width: 100rem;
+  padding-inline: clamp(.5rem, 2vw, 1.5rem);
+}
+
 .simulations-page {
   background: #d8dfe3;
   border: 1px solid #c3cdd1;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(.5rem, 2vw, 1.5rem);
 }
 
 .simulations-heading,
@@ -101,6 +106,44 @@
 .simulation-actions button { margin: 0 .4rem 0 0; }
 
 .simulation-curriculum.curriculum-page { padding: 0; }
+
+.simulation-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "plan" "trajectory";
+  gap: 1rem;
+  align-items: start;
+}
+
+.simulation-plan { grid-area: plan; }
+.simulation-trajectory { grid-area: trajectory; }
+.simulation-comparison:not(.is-expanded) { grid-template-areas: "plan"; }
+.simulation-comparison h2 { margin: 0 0 .5rem; font-weight: 700; }
+
+.curriculum-page .course-card.course-card-moved {
+  border-color: #145b7a;
+  border-width: 2px;
+}
+
+.simulation-course-origin {
+  margin-top: .25rem;
+  padding: .12rem .3rem;
+  border-radius: .2rem;
+  background: #e2f2fa;
+  color: #123f55;
+  font-size: .65rem;
+  line-height: 1.2;
+}
+
+@media (min-width: 70rem) {
+  .simulation-comparison.is-expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "trajectory plan";
+  }
+
+  .simulation-comparison.is-expanded .curriculum-zoom-toolbar { min-height: 3.25rem; }
+}
+
 .simulation-curriculum.curriculum-page .curriculum-zoom-toolbar {
   flex-wrap: wrap;
   justify-content: flex-start;

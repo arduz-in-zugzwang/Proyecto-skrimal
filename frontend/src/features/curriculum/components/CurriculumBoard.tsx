@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import type { CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
+import type { CourseDetail, CurriculumPrerequisite, CurriculumSemester } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 import { CourseCard, type BoardCourse } from './CourseCard'
 import { CourseDetailDialog } from './CourseDetailDialog'
@@ -18,6 +18,8 @@ import { CourseDetailDialog } from './CourseDetailDialog'
 export interface CourseDetailContext {
   userId: number
   activeCode: string
+  readOnly?: boolean
+  renderSimulation?: (detail: CourseDetail) => ReactNode
 }
 
 interface CurriculumBoardProps {
@@ -901,6 +903,8 @@ export function CurriculumBoard({
       course={detailCourse}
       userId={detailContext.userId}
       activeCode={detailContext.activeCode}
+      readOnly={detailContext.readOnly}
+      renderSimulation={detailContext.renderSimulation}
       onClose={() => {
         setSelection(null)
         cardElements.current.get(detailCourse.id)?.focus({ preventScroll: true })

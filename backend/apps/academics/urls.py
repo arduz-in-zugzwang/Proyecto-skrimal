@@ -5,9 +5,10 @@ urlpatterns = []
 
 if settings.JWT_AVAILABLE:
     from .import_views import ImportView, VerifyImportView
-    from .views import ActiveCourseDetailView, ActiveGradesView, GradeScenarioView, EventDatesView
+    from .views import ActiveCourseDetailView, ActiveGradesView, GradeScenarioView, EventDatesView, TargetGradeView
 
     urlpatterns += [
+        path('curriculum/active/courses/<int:curriculum_course_id>/target-grade/', TargetGradeView.as_view()),
         path('academic-records/enrollments/<int:enrollment_id>/dates/', EventDatesView.as_view()),
         path('academic-records/enrollments/<int:enrollment_id>/grade-scenario/', GradeScenarioView.as_view()),
         path('academic-records/grades/active/', ActiveGradesView.as_view()),

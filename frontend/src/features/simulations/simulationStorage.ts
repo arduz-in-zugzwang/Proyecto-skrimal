@@ -3,6 +3,13 @@ import type { AcademicContext } from '../../types/academic'
 import type { ActiveCurriculum } from '../../types/curriculum'
 
 const grade = z.number().int().min(0).max(100).nullable()
+export const savedGradeScenario = z.object({
+  mode: z.enum(['minimum', 'maximum', 'target']), target: z.number().int().min(0).max(100),
+  values: z.array(z.number().int().min(0).max(100)).length(3),
+  average: z.number().int().min(0).max(100), possible: z.boolean(),
+  recorded: z.array(grade).length(3),
+})
+export type SavedGradeScenario = z.infer<typeof savedGradeScenario>
 export const SIMULATION_NAME_LIMIT = 80
 const officialGrades = z.object({
   primer_parcial: grade,
@@ -36,6 +43,7 @@ const simulationSchema = z.object({
     originalSemester: z.number().finite().optional(),
     official: officialGrades.nullable(),
     hypothetical: grade,
+    scenario: savedGradeScenario.nullable().optional(),
   })),
 })
 

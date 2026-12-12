@@ -1,6 +1,20 @@
 import { authenticatedGet } from '../../../api/authenticated'
 import { endpoints } from '../../../api/endpoints'
 import { courseDetailSchema, type ActiveCurriculum } from '../../../types/curriculum'
+import { z } from 'zod'
+
+const scenarioSchema = z.object({
+  values: z.array(z.int().min(0).max(100)).length(3),
+  average: z.int().min(0).max(100),
+  possible: z.boolean(),
+})
+
+export async function getGradeScenario(attemptId: number, mode: 'minimum' | 'maximum', signal: AbortSignal) {
+  const result = await authenticatedGet<unknown>(
+    `/academic-records/enrollments/${attemptId}/grade-scenario/?mode=${mode}`, signal,
+  )
+  return scenarioSchema.parse(result)
+}
 
 export function getActiveCurriculum(signal: AbortSignal) {
   return authenticatedGet<ActiveCurriculum>(endpoints.curriculum, signal)

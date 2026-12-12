@@ -1,15 +1,83 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, readableError } from '../../../api/client'
 import type { CourseDetail } from '../../../types/curriculum'
 import { getCourseDetail } from '../services/curriculumApi'
 import { getAreaColor } from '../utils/areaColors'
 import type { BoardCourse } from './CourseCard'
+import { getGradeScenario } from '../services/curriculumApi'
+import { CourseDates } from './CourseDates'
 
 const partials = ['parcial_1', 'parcial_2', 'examen_final'] as const
 
 function recordedValue(value: number | null) {
   return value ?? <><span aria-hidden="true">—</span><span className="sr-only">Sin dato</span></>
+}
+
+function AttemptGrades({ attempt }: { attempt: CourseDetail['intentos'][number] }) {
+  const grade = attempt.calificacion
+  const grades = partials.map(key => grade?.notas[key] ?? null)
+  const [mode, setMode] = useState<'minimum' | 'maximum' | null>(null)
+  const [scenario, setScenario] = useState<Awaited<ReturnType<typeof getGradeScenario>> | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [showDates, setShowDates] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  async function simulate(nextMode: 'minimum' | 'maximum') {
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    setLoading(true)
+    setError('')
+    setScenario(null)
+    setMode(nextMode)
+    try {
+      const result = await getGradeScenario(attempt.id, nextMode, controller.signal)
+      if (!controller.signal.aborted) setScenario(result)
+    } catch (err) {
+      if (!controller.signal.aborted) setError(readableError(err))
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
+    }
+  }
+  if (showDates) return <CourseDates attemptId={attempt.id} onBack={() => setShowDates(false)} />
+  return <>
+    {scenario && <div className="simulated-mark" role="status">
+      <span>Promedio final simulado: </span><strong>{scenario.average}</strong>
+    </div>}
+    {grade || scenario ? <table aria-label="Notas e inasistencias del intento">
+      <thead><tr><th scope="col">Evaluación</th><th scope="col">Parcial 1</th>
+        <th scope="col">Parcial 2</th><th scope="col">Parcial 3</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Notas</th>{partials.map((key, index) => <td key={key}>
+          {grades[index] === null && scenario
+            ? <span className="simulated-grade"><strong>{scenario.values[index]}</strong><small>Simulado</small></span>
+            : recordedValue(grades[index])}
+        </td>)}</tr>
+        <tr><th scope="row">Faltas</th>{partials.map(key => <td key={key}>{recordedValue(grade?.faltas[key] ?? null)}</td>)}</tr>
+      </tbody>
+    </table> : <p>No hay calificaciones registradas para este intento.</p>}
+    {grades.includes(null) && <div className="quick-grade-simulation">
+    <div className="quick-grade-actions">
+      <button type="button" disabled={loading} aria-pressed={mode === 'minimum'} onClick={() => void simulate('minimum')}>Simular nota mínima final</button>
+      <button type="button" disabled={loading || attempt.estado_registrado !== 'cursado' || grade?.notas.final != null}
+        onClick={() => setShowDates(true)}>Ingresar fechas</button>
+      <button type="button" disabled={loading} aria-pressed={mode === 'maximum'} onClick={() => void simulate('maximum')}>Simular nota máxima final</button>
+    </div>
+    {loading && <p role="status">Calculando escenario…</p>}
+    {error && <p role="alert">{error}</p>}
+    {scenario && <div className="quick-grade-result" role="status">
+      <strong>{mode === 'minimum' ? 'Escenario mínimo para aprobar' : 'Escenario máximo posible'}</strong>
+      <p>{mode === 'minimum' && !scenario.possible
+        ? 'No es posible alcanzar 60, incluso con 100 en los parciales pendientes.'
+        : mode === 'minimum' ? 'Vamos que aun puedes salvarla.'
+        : 'Tu puedes sacarte esos 100. Fuerza leona.'}</p>
+      <p className="simulation-legend">Azul = simulación</p>
+    </div>}
+    <p className="quick-grade-note">Esto es una consulta rápida; no se guarda y se descarta al cerrar. Para guardar este escenario realiza una <span>simulación</span>.</p>
+    </div>}
+  </>
 }
 
 function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
@@ -35,14 +103,7 @@ function AcademicHistory({ attempts }: { attempts: CourseDetail['intentos'] }) {
           <span>Nota final oficial</span><strong>{recordedValue(grade.notas.final)}</strong>
         </div>}
       </div>
-      {grade ? <table aria-label="Notas e inasistencias del intento">
-        <thead><tr><th scope="col">Evaluación</th><th scope="col">Parcial 1</th>
-          <th scope="col">Parcial 2</th><th scope="col">Parcial 3</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Notas</th>{partials.map(key => <td key={key}>{recordedValue(grade.notas[key])}</td>)}</tr>
-          <tr><th scope="row">Faltas</th>{partials.map(key => <td key={key}>{recordedValue(grade.faltas[key])}</td>)}</tr>
-        </tbody>
-      </table> : <p>No hay calificaciones registradas para este intento.</p>}
+      <AttemptGrades key={attempt.id} attempt={attempt} />
     </>}
   </section>
 }

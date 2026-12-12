@@ -1,6 +1,18 @@
 from apps.catalog.models import CurriculumCourse
 
 from .models import CourseEnrollment
+from .grade_calculations import calculate_grade_scenario
+
+
+def get_grade_scenario(student_code, enrollment_id, mode):
+    enrollment = CourseEnrollment.objects.select_related('grade').get(
+        pk=enrollment_id, student_code=student_code,
+        curriculum_course__semester__curriculum_id=student_code.curriculum_id,
+    )
+    grade = getattr(enrollment, 'grade', None)
+    fields = ('first_partial_grade', 'second_partial_grade', 'final_exam_grade')
+    grades = [getattr(grade, field, None) for field in fields]
+    return calculate_grade_scenario(grades, mode)
 
 
 def get_course_detail(student_code, curriculum_course_id):

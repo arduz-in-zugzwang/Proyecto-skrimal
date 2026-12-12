@@ -4,7 +4,7 @@ import { getAcademicContext } from '../stores/academicContextStore'
 import { getAccess } from '../stores/authStore'
 
 // Las lecturas pertenecen a la cuenta y trayectoria que las inició.
-export async function authenticatedGet<T>(path: string, signal: AbortSignal): Promise<T> {
+export async function authenticatedGet<T>(path: string, signal: AbortSignal, options: RequestInit = {}): Promise<T> {
   const user = getAccess()?.usuario.id
   const context = getAcademicContext()
   const current = () => {
@@ -17,7 +17,7 @@ export async function authenticatedGet<T>(path: string, signal: AbortSignal): Pr
     }
     return session.access
   }
-  const read = () => request<T>(path, { signal, headers: { Authorization: 'Bearer ' + current() } })
+  const read = () => request<T>(path, { ...options, signal, headers: { Authorization: 'Bearer ' + current() } })
   let result: T
   try { result = await read() }
   catch (error) {

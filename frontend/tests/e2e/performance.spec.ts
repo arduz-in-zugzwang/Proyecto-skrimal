@@ -11,7 +11,7 @@ test('muestra los promedios oficiales y distingue el avance proyectado de cada s
     usuario: { id: 10, nombre: 'Demo' }, access: 'solo-prueba', expires_at: Date.now() / 1000 + 900,
     contexto: context, codigos: [context],
   } }))
-  await page.route('**/api/v1/curriculum/active/', route => route.fulfill({ json: {
+  await page.route(/\/api\/v1\/curriculum\/active\/(\?.*)?$/, route => route.fulfill({ json: {
     carrera: { id: 1, nombre: 'Ingeniería de Sistemas' }, malla: { id: 1, nombre: 'Malla A', version: 1, pdf: null },
     semestres: [], prerrequisitos: [],
   } }))

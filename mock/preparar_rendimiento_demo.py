@@ -1,6 +1,7 @@
 """Carga notas de prueba para ver "Mi trayectoria" (PB-10) en la base local.
 
 Requiere haber corrido antes seed_pb_accounts y seed_academic_data.
+Los periodos se crean aquí si no existen (normalmente los crea la importación de la extensión).
 Usa el estudiante ficticio con código 00101 (Sistemas) y le pone:
   - semestres 1 a 3 de la malla con nota final (una materia reprobada y luego aprobada);
   - el semestre 4 en curso (con parciales, sin nota final).
@@ -21,9 +22,15 @@ NOTAS = (  # una nota final por materia, en el orden de la malla de cada semestr
     (3, 'PRIMERO2026', (85, 72, 90, 87, 94, 81, 89)),
 )
 
+from datetime import date
+
 codigo = StudentCode.objects.get(code=CODIGO)
-periodos = {p.name: p for p in AcademicPeriod.objects.all()}
-if 'PRIMERO2025' not in periodos:
+FECHAS = {'PRIMERO2025': ('2025-02-03', '2025-06-30'), 'SEGUNDO2025': ('2025-07-14', '2025-12-12'),
+          'PRIMERO2026': ('2026-02-02', '2026-06-30'), 'SEGUNDO2026': ('2026-07-13', '2026-12-11')}
+periodos = {nombre: AcademicPeriod.objects.get_or_create(name=nombre, defaults={
+    'start_date': date.fromisoformat(inicio), 'end_date': date.fromisoformat(fin)})[0]
+    for nombre, (inicio, fin) in FECHAS.items()}
+if not CurriculumCourse.objects.filter(semester__curriculum=codigo.curriculum).exists():
     raise SystemExit('Primero corre: python backend\\manage.py seed_academic_data')
 
 

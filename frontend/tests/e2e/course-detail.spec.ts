@@ -49,6 +49,12 @@ async function openBoard(page: Page, onDetail: DetailHandler) {
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
+    if (url.pathname.endsWith('/grade-scenario/')) {
+      expect(request.method()).toBe('GET')
+      return route.fulfill({ json: url.searchParams.get('mode') === 'minimum'
+        ? { values: [80, 50, 49], average: 60, possible: true }
+        : { values: [80, 100, 100], average: 93, possible: true } })
+    }
     switch (url.pathname.slice('/api/v1'.length)) {
       case '/auth/csrf/': return route.fulfill({ json: { csrfToken: 'demo' } })
       case '/auth/active-code/':
@@ -85,6 +91,39 @@ async function openBoard(page: Page, onDetail: DetailHandler) {
 
 const card = (page: Page, course = first) => page.getByRole('button', { name: `${course.nombre}, código ${course.codigo}. Seleccionar materia.` })
 const bg = (element: HTMLElement | SVGElement) => getComputedStyle(element).backgroundColor
+
+test('consulta rápida conserva notas oficiales y descarta escenarios al cerrar', async ({ page }) => {
+  const pending = { ...recent, calificacion: {
+    notas: { parcial_1: 80, parcial_2: null, examen_final: null, final: null },
+    faltas: { parcial_1: 0, parcial_2: null, examen_final: null },
+  } }
+  await openBoard(page, (route, id) => route.fulfill({ json: id === first.id
+    ? detail(first, [pending, earlier]) : detail(second) }))
+  await card(page).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Ingresar fechas' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Simular nota mínima final' }).click()
+  const result = dialog.locator('.quick-grade-result')
+  await expect(dialog.locator('.simulated-mark')).toContainText('Promedio final simulado: 60')
+  await expect(dialog.locator('.simulated-grade')).toHaveText(['50Simulado', '49Simulado'])
+  await expect(dialog.locator('.simulated-grade').first()).toHaveCSS('color', 'rgb(7, 84, 163)')
+  await expect(result).toContainText('Azul = simulación')
+  await dialog.getByRole('button', { name: 'Simular nota máxima final' }).click()
+  await expect(dialog.locator('.simulated-mark')).toContainText('Promedio final simulado: 93')
+  await expect(dialog.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Notas', exact: true }) }).getByRole('cell')).toHaveText(['80', '100Simulado', '100Simulado'])
+  await expect(dialog.locator('.official-mark')).toHaveText('Nota final oficial—Sin dato')
+  await dialog.getByLabel('Período académico').selectOption('903')
+  await expect(dialog.getByRole('button', { name: 'Simular nota mínima final' })).toHaveCount(0)
+  await dialog.getByLabel('Período académico').selectOption('902')
+  await expect(result).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Simular nota máxima final' }).click()
+  await dialog.getByRole('button', { name: 'Cerrar detalle de materia' }).click()
+  await card(page).click()
+  await expect(result).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Cerrar detalle de materia' }).click()
+  await card(page, second).click()
+  await expect(dialog.getByRole('button', { name: 'Simular nota máxima final' })).toHaveCount(0)
+})
 
 test('detalle de la tarjeta, intentos, Parcial 3 y estado general', async ({ page }) => {
   const response = {

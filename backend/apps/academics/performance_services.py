@@ -1,7 +1,8 @@
-"""PB-10: promedios por semestre cursado, promedio acumulado y avance de materias aprobadas.
+"""PB-10 y PB-19: promedios por semestre cursado, promedio acumulado y avance de materias aprobadas.
 
 Un "semestre" es un periodo regular en el que el estudiante tuvo materias (1ro, 2do, ...).
 Las materias de verano o invierno se suman al semestre regular anterior.
+PB-19: cada promedio se identifica con su periodo y no se calcula hasta tener todas sus notas finales.
 """
 import re
 
@@ -9,6 +10,8 @@ from .import_services import normalize
 from .models import CourseEnrollment, EnrollmentStatus
 
 ACCREDITED = (EnrollmentStatus.PASSED, EnrollmentStatus.TRANSFERRED, EnrollmentStatus.PROFICIENCY)
+# Materias que no necesitan nota final para cerrar el promedio del periodo.
+NO_GRADE_NEEDED = (EnrollmentStatus.WITHDRAWN, EnrollmentStatus.TRANSFERRED, EnrollmentStatus.PROFICIENCY)
 INTENSIVE = ('VERANO', 'INVIERNO')
 LABELS = (  # nombre del periodo -> etiqueta corta del gráfico
     (re.compile(r'^PRIMERO\s*(\d{4})$'), r'\1-I'),
@@ -25,10 +28,15 @@ def period_label(name):
     return name
 
 
+def final_grade(enrollment):
+    grade = getattr(enrollment, 'grade', None)
+    return None if grade is None else grade.final_grade
+
+
 def weighted_average(enrollments):
-    """Promedio ponderado por créditos de las materias con nota final."""
-    graded = [(e.grade.final_grade, e.curriculum_course.course.credits) for e in enrollments
-              if getattr(e, 'grade', None) is not None and e.grade.final_grade is not None]
+    """Promedio ponderado por créditos de las materias con nota final (las retiradas no cuentan)."""
+    graded = [(final_grade(e), e.curriculum_course.course.credits) for e in enrollments
+              if e.status != EnrollmentStatus.WITHDRAWN and final_grade(e) is not None]
     credits = sum(credit for _, credit in graded)
     value = round(sum(grade * credit for grade, credit in graded) / credits, 2) if credits else None
     return {'promedio': value, 'creditos': credits, 'materias': len(graded)}
@@ -46,7 +54,22 @@ def group_by_semester(enrollments):
             semesters.append({'periodo': period, 'inscripciones': [enrollment]})
     if semesters:
         semesters[0]['inscripciones'][:0] = before_first
+    for semester in semesters:
+        names = []
+        for enrollment in semester['inscripciones']:
+            if enrollment.academic_period.name not in names:
+                names.append(enrollment.academic_period.name)
+        semester['nombres'] = names
     return semesters
+
+
+def semester_average(enrollments):
+    """PB-19: el promedio oficial del periodo solo se calcula cuando todas sus materias tienen nota final."""
+    missing = sum(1 for e in enrollments if e.status not in NO_GRADE_NEEDED and final_grade(e) is None)
+    average = weighted_average(enrollments)
+    if missing:
+        average['promedio'] = None
+    return {**average, 'pendientes': missing}
 
 
 def performance(student_code):
@@ -65,7 +88,8 @@ def performance(student_code):
             'numero': number,
             'periodo': group['periodo'].name,
             'etiqueta': period_label(group['periodo'].name),
-            **weighted_average(items),
+            'periodos': group['nombres'],
+            **semester_average(items),
             'en_curso': any(e.status == EnrollmentStatus.TAKEN for e in items),
             'aprobadas_acumuladas': len(approved),
         })

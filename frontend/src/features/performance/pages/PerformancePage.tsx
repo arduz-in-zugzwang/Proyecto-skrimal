@@ -7,7 +7,7 @@ import { readableError } from '../../../api/client'
 import { endpoints } from '../../../api/endpoints'
 import { useAcademicContext } from '../../../stores/academicContextStore'
 import { useAccess } from '../../../stores/authStore'
-import type { Performance } from '../../../types/performance'
+import type { Performance, SemesterPerformance } from '../../../types/performance'
 import { accreditedCourses, readSimulations, simulationScope, type OfficialGrades, type Simulation } from '../../simulations/simulationStorage'
 import { ProgressChart, type ChartLine } from '../components/ProgressChart'
 import { formatAverage, officialProgress, ordinal, projectedProgress } from '../utils/performance'
@@ -20,10 +20,15 @@ function loadSimulations(scope: string): Simulation[] {
   }
 }
 
-function Stat({ title, value, pending }: { title: string; value: number | null; pending?: boolean }) {
+function Stat({ title, value, semester }: { title: string; value: number | null; semester?: SemesterPerformance }) {
+  const missing = semester?.pendientes ?? 0
   return <article className="performance-stat">
     <h3>{title}</h3>
-    <p>{formatAverage(value)}{pending && value === null && <small>Aún sin notas finales</small>}</p>
+    <p>
+      {formatAverage(value)}
+      {missing > 0 && <small>Pendiente: {missing === 1 ? 'falta 1 nota final' : `faltan ${missing} notas finales`}</small>}
+      {semester && <small className="performance-period">{semester.periodos.join(' + ')}</small>}
+    </p>
   </article>
 }
 
@@ -90,12 +95,13 @@ export function PerformancePage() {
         {lines.length > 0 && <ProgressChart lines={lines} />}
       </div>
       <aside className="performance-side">
-        {data.actual && <Stat title={`Promedio semestre actual(${ordinal(data.actual.numero)})`} value={data.actual.promedio} pending />}
+        {data.actual && <Stat title={`Promedio semestre actual(${ordinal(data.actual.numero)})`} value={data.actual.promedio} semester={data.actual} />}
         <Stat title="Promedio de todos los semestres acumulados" value={data.acumulado.promedio} />
       </aside>
       <div className="performance-semesters">
         {data.semestres.map(semester =>
-          <Stat key={semester.numero} title={`Promedio de ${ordinal(semester.numero)} semestre`} value={semester.promedio} />)}
+          <Stat key={semester.numero} title={`Promedio de ${ordinal(semester.numero)} semestre`} value={semester.promedio}
+                semester={semester} />)}
       </div>
     </div>}
   </section>

@@ -9,6 +9,7 @@ from apps.accounts.authentication import AcademicJWTAuthentication
 from apps.catalog.models import CurriculumCourse
 
 from .models import CourseEnrollment, EnrollmentStatus
+from .performance_services import performance
 from .serializers import CourseDetailSerializer
 from .services import get_course_detail
 
@@ -73,3 +74,17 @@ class ActiveCourseDetailView(APIView):
         except CurriculumCourse.DoesNotExist:
             raise NotFound('Materia no encontrada en la malla activa.') from None
         return Response(CourseDetailSerializer(detail).data)
+
+
+class PerformanceView(APIView):
+    """PB-10: promedios por semestre cursado, semestre actual, acumulado y avance de aprobadas."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        student_code = getattr(request, 'active_student_code', None)
+        if student_code is None:
+            raise PermissionDenied('No hay un código académico activo para esta sesión.')
+        response = Response(performance(student_code))
+        response['Cache-Control'] = 'no-store'
+        return response

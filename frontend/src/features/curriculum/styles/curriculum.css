@@ -44,6 +44,12 @@
   text-transform: none;
 }
 
+.curriculum-page a.curriculum-future-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
 .curriculum-page .curriculum-future-action:disabled {
   opacity: .72;
   cursor: not-allowed;

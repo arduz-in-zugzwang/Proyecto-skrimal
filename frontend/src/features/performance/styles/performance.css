@@ -1,0 +1,56 @@
+/* PB-10 — Mi Trayectoria (mockup "VER MI TRAYECTORIA"). */
+.performance-page {
+  min-height: 70vh;
+  padding: .9rem clamp(.6rem, 2.5vw, 1.6rem) 1.8rem;
+  background: #c8d0da;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.performance-header { display: flex; align-items: center; gap: .9rem; margin-bottom: .9rem; }
+.performance-header h2 { margin: 0; font-size: clamp(1.3rem, 2.6vw, 1.9rem); font-weight: 800; }
+.performance-back { color: #111; font-size: 2rem; line-height: 1; text-decoration: none; }
+.performance-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(12rem, 1fr);
+  grid-template-areas: 'chart side' 'semesters side';
+  gap: 1.1rem 2rem;
+  align-items: start;
+}
+.performance-chart-box { grid-area: chart; padding: .4rem .6rem .2rem; background: #fff; }
+.performance-side { grid-area: side; display: grid; gap: 1.1rem; }
+.performance-semesters { grid-area: semesters; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem 1.6rem; }
+.performance-stat h3 {
+  margin: 0 0 .5rem;
+  min-height: 2.6em;
+  font-size: .9rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+}
+.performance-page .performance-stat p {
+  margin: 0;
+  padding: 1.6rem .5rem;
+  background: #fff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+}
+.progress-chart { margin: 0; }
+.progress-chart svg { display: block; width: 100%; height: auto; font-family: system-ui, sans-serif; font-size: 12px; fill: #555; }
+.progress-chart .progress-chart-title { font-size: 13px; fill: #333; }
+.progress-chart-grid { stroke: #e3e3e3; }
+.progress-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .4rem 1.6rem;
+  padding: .2rem 0 .5rem;
+  font-family: system-ui, sans-serif;
+  font-size: .78rem;
+  color: #444;
+}
+.progress-chart-legend span { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.performance-status { padding: 1rem; text-align: center; color: #333; }
+@media (max-width: 760px) {
+  .performance-layout { grid-template-columns: 1fr; grid-template-areas: 'chart' 'side' 'semesters'; }
+}
+.performance-stat small { display: block; margin-top: .3rem; color: #666; font-size: .72rem; font-weight: 500; }

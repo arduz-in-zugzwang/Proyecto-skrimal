@@ -30,9 +30,7 @@ export function CurriculumPage() {
           Descargar malla en PDF
         </button>
         <h2>{curriculum.data.carrera.nombre}</h2>
-        <button type="button" className="curriculum-future-action" disabled title="Disponible en una próxima etapa">
-          Ver mi trayectoria
-        </button>
+        <Link className="curriculum-future-action" to="/mi-carrera/trayectoria">Ver mi trayectoria</Link>
       </div>
 
       <CurriculumBoard

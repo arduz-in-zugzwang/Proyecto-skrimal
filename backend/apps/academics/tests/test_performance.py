@@ -1,4 +1,4 @@
-"""PB-10: promedios por semestre cursado, semestre actual, acumulado y avance de materias aprobadas."""
+"""PB-10 y PB-19: promedios por semestre/periodo cursado, semestre actual, acumulado y avance de aprobadas."""
 from datetime import date
 from unittest import skipUnless
 
@@ -61,13 +61,30 @@ class PerformanceTests(TestCase):
         self.enroll('ALG', self.third, Status.TAKEN)             # 3ro sigue en curso
 
         data = self.client.get(URL).json()
-        self.assertEqual([(s['numero'], s['etiqueta'], s['promedio'], s['aprobadas_acumuladas'])
+        self.assertEqual([(s['numero'], s['periodos'], s['promedio'], s['aprobadas_acumuladas'])
                           for s in data['semestres']],
-                         [(1, '2025-I', 86.0, 2), (2, '2025-II', 55.0, 3)])
-        self.assertEqual((data['actual']['numero'], data['actual']['etiqueta'], data['actual']['promedio']),
-                         (3, '2026-I', 80.0))
+                         [(1, ['PRIMERO2025'], 86.0, 2), (2, ['SEGUNDO2025', 'VERANO2026'], 55.0, 3)])
+        # PB-19: ALG todavía no tiene nota final, así que el promedio del periodo no se calcula.
+        self.assertEqual((data['actual']['numero'], data['actual']['periodos'], data['actual']['promedio'],
+                          data['actual']['pendientes']), (3, ['PRIMERO2026'], None, 1))
         # Acumulado con el último intento de cada materia: (320 + 540 + 320 + 280) / 18 = 81.11
         self.assertEqual(data['acumulado'], {'promedio': 81.11, 'creditos': 18, 'materias': 4})
+
+    def test_period_waits_for_all_final_grades_and_cannot_be_edited(self):
+        self.enroll('MAT', self.first, Status.PASSED, 80)
+        self.enroll('ING', self.first, Status.FAILED)               # sin nota final todavía
+        self.enroll('FIS', self.first, Status.WITHDRAWN)            # retirada: no se espera nota
+        self.enroll('PRO', self.second, Status.PASSED, 90)
+        first, second = self.client.get(URL).json()['semestres']
+        self.assertEqual((first['periodos'], first['promedio'], first['pendientes']), (['PRIMERO2025'], None, 1))
+        self.assertEqual((second['promedio'], second['pendientes']), (90.0, 0))
+
+        Grade.objects.filter(enrollment__curriculum_course=self.courses['ING']).update(final_grade=50)
+        first = self.client.get(URL).json()['semestres'][0]          # al sincronizar la nota, ya se calcula
+        self.assertEqual((first['promedio'], first['pendientes']), (62.0, 0))
+
+        for method in ('post', 'put', 'patch', 'delete'):            # los promedios oficiales son de solo lectura
+            self.assertEqual(getattr(self.client, method)(URL, {'promedio': 100}, format='json').status_code, 405)
 
     def test_only_the_active_code_and_requires_login(self):
         other = StudentCode.objects.get(code='00101')

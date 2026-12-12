@@ -54,3 +54,4 @@
   .performance-layout { grid-template-columns: 1fr; grid-template-areas: 'chart' 'side' 'semesters'; }
 }
 .performance-stat small { display: block; margin-top: .3rem; color: #666; font-size: .72rem; font-weight: 500; }
+.performance-stat small.performance-period { color: #1f3a5f; font-size: .78rem; font-weight: 700; letter-spacing: .02em; }

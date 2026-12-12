@@ -69,7 +69,7 @@ function SimulationAttemptGrades({ detail, attempt: latest, isLatest, saved, onC
         <button type="button" disabled={busy} onClick={() => void calculate('minimum')}>Simular nota mínima final</button>
         <button type="button" disabled={busy} onClick={() => void calculate('maximum')}>Simular nota máxima final</button>
       </div>
-      <label>Nota objetivo <input type="number" min="0" max="100" step="1" value={target}
+      <label>Nota objetivo final <input type="number" min="0" max="100" step="1" value={target}
         onChange={event => setTarget(event.target.value)} disabled={busy} /></label>
       <button type="button" disabled={busy} onClick={() => void calculate('target')}>Calcular nota objetivo</button>
       {busy && <p role="status">Calculando…</p>}

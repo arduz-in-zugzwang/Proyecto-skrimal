@@ -18,6 +18,7 @@ import { CourseDetailDialog } from './CourseDetailDialog'
 export interface CourseDetailContext {
   userId: number
   activeCode: string
+  readOnly?: boolean
   renderSimulation?: (detail: CourseDetail) => ReactNode
 }
 
@@ -902,6 +903,7 @@ export function CurriculumBoard({
       course={detailCourse}
       userId={detailContext.userId}
       activeCode={detailContext.activeCode}
+      readOnly={detailContext.readOnly}
       renderSimulation={detailContext.renderSimulation}
       onClose={() => {
         setSelection(null)

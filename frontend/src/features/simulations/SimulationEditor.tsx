@@ -3,6 +3,7 @@ import { CurriculumBoard, type CourseDetailContext } from '../curriculum/compone
 import '../curriculum/styles/curriculum.css'
 import { SIMULATION_NAME_LIMIT, isTransferred, type Simulation } from './simulationStorage'
 import { SimulationDialog } from './SimulationDialog'
+import { SimulationGradePanel } from './SimulationGradePanel'
 import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning, type PlanningIssue } from './simulationValidation'
 
 interface SimulationEditorProps {
@@ -52,7 +53,7 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
   const canReset = Boolean(originalSemesters && lockedCourses && canEdit &&
     draft.courses.every(course => course.originalSemester !== undefined) &&
     (canRemoveExtraOnReset || draft.courses.some(course =>
-      (!lockedCourses.has(course.id) && course.semester !== course.originalSemester) || course.hypothetical !== null,
+      (!lockedCourses.has(course.id) && course.semester !== course.originalSemester) || course.hypothetical !== null || !!course.scenario,
     )))
   const semesters = useMemo(() => draft.semesters.map(semester => ({
     id: semester,
@@ -162,6 +163,7 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
       ...course,
       semester: lockedCourses.has(course.id) ? course.semester : course.originalSemester ?? course.semester,
       hypothetical: null,
+      scenario: null,
     }))
     const occupied = new Set(courses.map(course => course.semester))
     const candidate = {
@@ -257,7 +259,11 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
         </section>}
       <div className="curriculum-page simulation-curriculum">
         <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
-          detailContext={editMode ? undefined : detailContext}
+          detailContext={editMode ? undefined : { ...detailContext, renderSimulation: detail =>
+            <SimulationGradePanel key={detail.id} detail={detail}
+              saved={draft.courses.find(course => course.id === detail.id)?.scenario}
+              onChange={scenario => record(previous => ({ ...previous, courses: previous.courses.map(course =>
+                course.id === detail.id ? { ...course, scenario, hypothetical: scenario?.possible ? scenario.average : null } : course) }))} /> }}
           onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
           onMoveCourse={editMode ? moveCourse : undefined}
           semesterSummary={hasCatalogData ? semester => {

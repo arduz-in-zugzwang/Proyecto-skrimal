@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createSimulation, accreditedCourses } from '../../src/features/simulations/simulationStorage'
+import { createSimulation, accreditedCourses, savedGradeScenario } from '../../src/features/simulations/simulationStorage'
 import { validatePlanning, prerequisitePairs } from '../../src/features/simulations/simulationValidation'
 import type { ActiveCurriculum } from '../../src/types/curriculum'
 
@@ -50,4 +50,15 @@ test('la convalidación también satisface la cadena de prerrequisitos', () => {
   ]
   expect(prerequisitePairs(edges, new Set([2]))).toEqual([])
   expect(prerequisitePairs(edges)).toHaveLength(3)
+})
+
+test('los escenarios conservan objetivo, parciales y base oficial al serializar', () => {
+  const scenario = savedGradeScenario.parse(JSON.parse(JSON.stringify({
+    mode: 'target', target: 70, values: [80, 65, 65], average: 70, possible: true,
+    recorded: [80, null, null],
+  })))
+  expect(scenario.values).toEqual([80, 65, 65])
+  expect(scenario.recorded).toEqual([80, null, null])
+  expect(scenario.target).toBe(70)
+  expect(savedGradeScenario.safeParse({ ...scenario, target: 101 }).success).toBe(false)
 })

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, readableError } from '../../../api/client'
 import type { CourseDetail } from '../../../types/curriculum'
@@ -125,9 +125,10 @@ interface CourseDetailDialogProps {
   userId: number
   activeCode: string
   onClose: () => void
+  renderSimulation?: (detail: CourseDetail) => ReactNode
 }
 
-export function CourseDetailDialog({ course, userId, activeCode, onClose }: CourseDetailDialogProps) {
+export function CourseDetailDialog({ course, userId, activeCode, onClose, renderSimulation }: CourseDetailDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const query = useQuery({
@@ -166,7 +167,7 @@ export function CourseDetailDialog({ course, userId, activeCode, onClose }: Cour
       <button type="button" onClick={() => void query.refetch()}>Reintentar</button>
     </div>}
     {detail && <>
-      <AcademicHistory attempts={detail.intentos} />
+      {renderSimulation ? renderSimulation(detail) : <AcademicHistory attempts={detail.intentos} />}
       <section className="course-information">
         <h3>Información de la materia</h3>
         <p>{detail.descripcion?.trim() || 'Descripción no disponible.'}</p>

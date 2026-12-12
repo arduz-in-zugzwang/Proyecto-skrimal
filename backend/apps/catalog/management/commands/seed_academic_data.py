@@ -7,12 +7,9 @@ Requiere que existan previamente:
 
 """
 
-from datetime import date
-
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.academics.models import AcademicPeriod
 from apps.catalog.models import (
     AcademicArea,
     Course,
@@ -757,13 +754,6 @@ PREREQUISITES = ((1, 2, 'H1002', 1, 'H1001'),
  (2, 6, 'AG3005', 5, 'AG3002'))
 
 
-# Formato: (nombre_periodo, fecha_inicio ISO, fecha_fin ISO)
-PERIODS = (('PRIMERO2025', '2025-02-03', '2025-06-30'),
- ('SEGUNDO2025', '2025-07-14', '2025-12-12'),
- ('PRIMERO2026', '2026-02-02', '2026-06-30'),
- ('SEGUNDO2026', '2026-07-13', '2026-12-11'))
-
-
 class DryRunRollback(Exception):
     """Se usa para revertir intencionalmente una ejecución de prueba."""
 
@@ -771,7 +761,7 @@ class DryRunRollback(Exception):
 class Command(BaseCommand):
     help = (
         "Precarga áreas, materias, semestres, materia-malla, "
-        "prerrequisitos y periodos académicos de SKRIMAL."
+        "y prerrequisitos de SKRIMAL. Los periodos se crean al importar desde la extensión."
     )
 
     def add_arguments(self, parser):
@@ -806,7 +796,6 @@ class Command(BaseCommand):
             "areas_nuevas": 0,
             "materias_nuevas": 0,
             "descripciones_completadas": 0,
-            "periodos_nuevos": 0,
             "semestres_nuevos": 0,
             "materia_malla_nuevas": 0,
             "prerrequisitos_nuevos": 0,
@@ -871,30 +860,7 @@ class Command(BaseCommand):
 
             courses[code] = course
 
-        # 3. Periodos académicos.
-        for name, start_text, end_text in PERIODS:
-            start_date = date.fromisoformat(start_text)
-            end_date = date.fromisoformat(end_text)
-
-            period, created = AcademicPeriod.objects.get_or_create(
-                name=name,
-                defaults={
-                    "start_date": start_date,
-                    "end_date": end_date,
-                },
-            )
-
-            if not created and (
-                period.start_date != start_date or period.end_date != end_date
-            ):
-                raise CommandError(
-                    f"El periodo {name} ya existe con fechas diferentes. "
-                    "No se modificó el periodo existente."
-                )
-
-            counts["periodos_nuevos"] += int(created)
-
-        # 4. Semestres curriculares y 5. Materias pertenecientes a cada semestre.
+        # 3. Semestres curriculares y 4. Materias pertenecientes a cada semestre.
         curriculum_courses = {}
 
         for curriculum_id, semesters in CURRICULA_SEMESTERS:
@@ -920,7 +886,7 @@ class Command(BaseCommand):
                     counts["materia_malla_nuevas"] += int(created)
                     curriculum_courses[(curriculum_id, semester_number, code)] = relation
 
-        # 6. Prerrequisitos asociados a materia_malla.
+        # 5. Prerrequisitos asociados a materia_malla.
         for (
             curriculum_id,
             target_semester,

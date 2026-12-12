@@ -14,6 +14,28 @@ from .services import get_course_detail, get_grade_scenario
 from .grade_rules import is_transferred
 from .event_services import enrollment_for, event_dates, save_event_dates
 from .serializers import EventDateInput
+from .serializers import TargetGradeInput
+from .services import get_target_scenario
+
+
+@method_decorator(never_cache, name='dispatch')
+class TargetGradeView(APIView):
+    authentication_classes = [AcademicJWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, curriculum_course_id):
+        code = getattr(request, 'active_student_code', None)
+        if code is None:
+            raise PermissionDenied('No hay un código académico activo.')
+        form = TargetGradeInput(data=request.query_params)
+        form.is_valid(raise_exception=True)
+        try:
+            result = get_target_scenario(code, curriculum_course_id, **form.validated_data)
+        except CurriculumCourse.DoesNotExist:
+            raise NotFound('Materia no encontrada en tu malla activa.') from None
+        except ValueError as error:
+            raise ValidationError(str(error)) from error
+        return Response(GradeScenarioSerializer(result).data)
 
 
 @method_decorator(never_cache, name='dispatch')

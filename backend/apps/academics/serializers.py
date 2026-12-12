@@ -64,6 +64,16 @@ class GradeScenarioInput(serializers.Serializer):
     mode = serializers.ChoiceField(choices=('minimum', 'maximum'))
 
 
+class TargetGradeInput(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=('minimum', 'maximum', 'target'))
+    target = serializers.IntegerField(min_value=0, max_value=100, required=False)
+
+    def validate(self, attrs):
+        if attrs['mode'] == 'target' and 'target' not in attrs:
+            raise serializers.ValidationError('Ingresa una nota objetivo entre 0 y 100.')
+        return attrs
+
+
 class EventDateInput(serializers.Serializer):
     dates = serializers.DictField(child=serializers.DateField(), allow_empty=False)
 

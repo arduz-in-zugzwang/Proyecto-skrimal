@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CurriculumBoard } from '../curriculum/components/CurriculumBoard'
+import { CurriculumBoard, type CourseDetailContext } from '../curriculum/components/CurriculumBoard'
 import '../curriculum/styles/curriculum.css'
 import { SIMULATION_NAME_LIMIT, type Simulation } from './simulationStorage'
 import { SimulationDialog } from './SimulationDialog'
@@ -7,6 +7,7 @@ import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning, type Pla
 
 interface SimulationEditorProps {
   simulation: Simulation
+  detailContext: CourseDetailContext
   lockedCourses: ReadonlySet<number> | null
   failedAttempts: number | null
   onSave: (simulation: Simulation) => boolean
@@ -19,7 +20,7 @@ type SimulationHistory = {
   future: Simulation[]
 }
 
-export function SimulationEditor({ simulation, lockedCourses, failedAttempts, onSave, onClose }: SimulationEditorProps) {
+export function SimulationEditor({ simulation, detailContext, lockedCourses, failedAttempts, onSave, onClose }: SimulationEditorProps) {
   const [history, setHistory] = useState<SimulationHistory>({ past: [], present: simulation, future: [] })
   const [name, setName] = useState(simulation.name)
   const [hasSaved, setHasSaved] = useState(Boolean(simulation.name))
@@ -253,6 +254,7 @@ export function SimulationEditor({ simulation, lockedCourses, failedAttempts, on
         </section>}
       <div className="curriculum-page simulation-curriculum">
         <CurriculumBoard semesters={semesters} prerequisites={draft.curriculum?.prerequisites ?? []}
+          detailContext={editMode ? undefined : detailContext}
           onSelectCourse={setSelectedCourseId} canDragCourse={canMoveCourse}
           onMoveCourse={editMode ? moveCourse : undefined}
           semesterSummary={hasCatalogData ? semester => {

@@ -445,6 +445,25 @@ html:has(.course-detail[open]) { overflow: hidden; }
 .course-information h3, .course-relations h4 { font-weight: 700; }
 .course-information p, .course-relations ul { margin: .25rem 0; }
 .course-relations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; margin-top: .65rem; }
+.quick-grade-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.course-detail .quick-grade-actions button { flex: 1 1 9rem; margin: 0; padding: .65rem; border: 1px solid #777; border-radius: 1.5rem; background: #fff; color: #242424; font: inherit; font-size: .85rem; }
+.course-detail .quick-grade-actions button[aria-pressed="true"] { background: #e5eff7; border-color: #265b82; }
+.course-detail .quick-grade-actions button:disabled { opacity: .6; cursor: not-allowed; }
+.quick-grade-result { margin-top: .8rem; padding: .8rem; background: #f1f5f8; border-radius: .5rem; font-size: .9rem; }
+.quick-grade-result p { margin: .4rem 0; }
+.quick-grade-result ul { padding-left: 1.2rem; }
+.quick-grade-note { margin-top: .8rem; font-size: .8rem; font-style: italic; }
+.quick-grade-note span { text-decoration: underline; }
+.simulated-grade, .simulated-mark, .simulation-legend { color: #0754a3; }
+.simulated-grade small { display: block; font-size: .7rem; }
+.simulated-mark { margin: .7rem 0; padding: .5rem .7rem; background: #eef6ff; border-radius: .4rem; }
+.simulated-mark strong { font-size: 1.5rem; }
+.course-dates h3 { margin-top: .8rem; }
+.course-dates p { font-size: .85rem; margin: .6rem 0; }
+.course-date-fields { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1rem 0; }
+.course-date-fields label { flex: 1 1 8rem; min-width: 0; }
+.course-date-fields input { display: block; width: 100%; box-sizing: border-box; padding: .4rem; border: 1px solid #777; border-radius: .3rem; }
+.course-date-fields small { display: block; }
 @media (max-width: 460px) {
   .course-relations { grid-template-columns: 1fr; }
   .course-history table { font-size: .82rem; }

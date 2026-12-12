@@ -113,6 +113,7 @@ class ImportGradesTests(TestCase):
         self.assertEqual(CourseEnrollment.objects.filter(curriculum_course=course).count(), 2)
         self.assertEqual(self.api.get(url).json()[str(course.pk)], {
             'primer_parcial': 0, 'segundo_parcial': 85, 'examen_final': 90, 'nota_final': 86, 'acreditada': True,
+            'convalidada': False,
         })
 
         course.course_enrollments.filter(attempt_number=2).update(status=EnrollmentStatus.FAILED)

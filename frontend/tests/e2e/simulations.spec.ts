@@ -13,7 +13,7 @@ test('guarda alternativas independientes y usa notas nuevas sin alterar las ante
     contexto: context,
     codigos: [context],
   } }))
-  await page.route('**/curriculum/active/', route => route.fulfill({ json: {
+  await page.route(/\/curriculum\/active\/(\?personal=1)?$/, route => route.fulfill({ json: {
     carrera: { id: 1, nombre: context.carrera },
     malla: { id: context.id_malla, nombre: context.malla, version: 1, pdf: null },
     semestres: [
@@ -249,7 +249,7 @@ test('bloquea prerrequisitos invertidos y exceso de créditos sin bloquear la ca
   const prerequisite = (source: number, successor: number) => ({
     id: source, materia_predecesora_id: source, materia_dependiente_id: successor,
   })
-  await page.route('**/curriculum/active/', route => route.fulfill({ json: {
+  await page.route(/\/curriculum\/active\/(\?personal=1)?$/, route => route.fulfill({ json: {
     carrera: { id: 1, nombre: context.carrera },
     malla: { id: 1, nombre: context.malla, version: 1, pdf: null },
     semestres: [

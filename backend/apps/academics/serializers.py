@@ -58,3 +58,22 @@ class CourseDetailSerializer(serializers.Serializer):
     sucesoras = CourseReferenceSerializer(many=True)
     estado_resumen = StatusSummarySerializer(allow_null=True)
     intentos = AttemptSerializer(many=True)
+
+
+class GradeScenarioInput(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=('minimum', 'maximum'))
+
+
+class EventDateInput(serializers.Serializer):
+    dates = serializers.DictField(child=serializers.DateField(), allow_empty=False)
+
+    def validate_dates(self, value):
+        if any(key not in ('1', '2', '3') for key in value):
+            raise serializers.ValidationError('Parcial no válido.')
+        return {int(key): day for key, day in value.items()}
+
+
+class GradeScenarioSerializer(serializers.Serializer):
+    values = serializers.ListField(child=serializers.IntegerField())
+    average = serializers.IntegerField()
+    possible = serializers.BooleanField()

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CurriculumBoard, type CourseDetailContext } from '../curriculum/components/CurriculumBoard'
 import '../curriculum/styles/curriculum.css'
-import { SIMULATION_NAME_LIMIT, type Simulation } from './simulationStorage'
+import { SIMULATION_NAME_LIMIT, isTransferred, type Simulation } from './simulationStorage'
 import { SimulationDialog } from './SimulationDialog'
 import { MAX_CREDITS, MIN_CREDITS, prerequisitePairs, validatePlanning, type PlanningIssue } from './simulationValidation'
 
@@ -30,7 +30,9 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
   const [confirmReset, setConfirmReset] = useState(false)
   const [blockedIssues, setBlockedIssues] = useState<PlanningIssue[]>([])
   const draft = history.present
-  const pairs = useMemo(() => prerequisitePairs(draft.curriculum?.prerequisites ?? []), [draft.curriculum])
+  const pairs = useMemo(() => prerequisitePairs(draft.curriculum?.prerequisites ?? [],
+    new Set(draft.courses.filter(course => isTransferred(course.official)).map(course => course.id))),
+  [draft.curriculum, draft.courses])
   const planning = useMemo(() => validatePlanning(draft, pairs), [draft, pairs])
   const hasCatalogData = Boolean(draft.curriculum && draft.courses.every(course => course.credits !== undefined))
   const canEdit = hasCatalogData && lockedCourses !== null
@@ -55,13 +57,14 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
   const semesters = useMemo(() => draft.semesters.map(semester => ({
     id: semester,
     numero: semester,
+    etiqueta: draft.curriculum?.labels?.[String(semester)],
     materias: draft.courses.filter(course => course.semester === semester).map(course => ({
       id: course.id,
       nombre: course.name,
       codigo: course.code,
       area: { nombre: course.area },
     })),
-  })), [draft.semesters, draft.courses])
+  })), [draft.semesters, draft.courses, draft.curriculum])
 
   const save = useCallback(() => {
     if (!validName || !canSavePlan) return
@@ -136,7 +139,7 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
     setBlockedIssues([])
     record(previous => {
       const semesters = new Set(previous.semesters)
-      let next = Math.max(0, ...(previous.curriculum?.originalSemesters ?? previous.semesters)) + 1
+      let next = Math.floor(Math.max(0, ...(previous.curriculum?.originalSemesters ?? previous.semesters))) + 1
       while (semesters.has(next)) next += 1
       return { ...previous, semesters: [...previous.semesters, next].sort((a, b) => a - b) }
     })
@@ -232,7 +235,7 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
             <select value={selectedCourse.semester}
               onChange={event => moveCourse(selectedCourse.id, Number(event.target.value))}>
               {draft.semesters.map(semester => <option key={semester} value={semester}>
-                Semestre {semester} · {planning.semesters.get(semester)?.credits} créditos
+                {draft.curriculum?.labels?.[String(semester)] ?? `Semestre ${semester}`} · {planning.semesters.get(semester)?.credits} créditos
               </option>)}
             </select>
           </label>
@@ -262,6 +265,9 @@ export function SimulationEditor({ simulation, detailContext, lockedCourses, fai
             const missing = MIN_CREDITS - credits
             return <>
               {credits} / {MAX_CREDITS} créditos
+              {!!planning.semesters.get(semester)?.recognized && <span>
+                {' · '}{planning.semesters.get(semester)?.recognized} créditos convalidados (fuera de la carga)
+              </span>}
               {planning.underMinimum.has(semester) && <span className="simulation-semester-warning">
                 {missing === 1 ? 'Falta 1 crédito para llegar al mínimo' : `Faltan ${missing} créditos para llegar al mínimo`}
               </span>}

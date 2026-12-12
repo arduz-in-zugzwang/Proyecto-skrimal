@@ -1,4 +1,4 @@
-import type { Simulation } from './simulationStorage'
+import { isTransferred, type Simulation } from './simulationStorage'
 
 export const MIN_CREDITS = 21
 export const MAX_CREDITS = 30
@@ -9,9 +9,12 @@ export interface PlanningIssue {
   message: string
 }
 
-export function prerequisitePairs(prerequisites: NonNullable<Simulation['curriculum']>['prerequisites']) {
+export function prerequisitePairs(prerequisites: NonNullable<Simulation['curriculum']>['prerequisites'],
+  transferred: ReadonlySet<number> = new Set()) {
   const direct = new Map<number, number[]>()
   for (const { materia_predecesora_id: source, materia_dependiente_id: successor } of prerequisites) {
+    // La convalidación satisface la materia y corta sus requisitos previos.
+    if (transferred.has(source) || transferred.has(successor)) continue
     const successors = direct.get(source) ?? []
     successors.push(successor)
     direct.set(source, successors)
@@ -33,11 +36,12 @@ export function prerequisitePairs(prerequisites: NonNullable<Simulation['curricu
 
 export function validatePlanning(plan: Simulation, pairs: ReturnType<typeof prerequisitePairs>) {
   const byId = new Map(plan.courses.map(course => [course.id, course]))
-  const semesters = new Map(plan.semesters.map(semester => [semester, { credits: 0, seminar: false }]))
+  const semesters = new Map(plan.semesters.map(semester => [semester, { credits: 0, recognized: 0, seminar: false }]))
   for (const course of plan.courses) {
     const semester = semesters.get(course.semester)
     if (!semester) continue
-    semester.credits += course.credits ?? 0
+    if (isTransferred(course.official)) semester.recognized += course.credits ?? 0
+    else semester.credits += course.credits ?? 0
     semester.seminar ||= course.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim()
       .replace(/\s+/g, ' ').toUpperCase() === 'SEMINARIO DE GRADO'
   }
@@ -47,7 +51,7 @@ export function validatePlanning(plan: Simulation, pairs: ReturnType<typeof prer
   for (const { source, successor, indirect } of pairs) {
     const before = byId.get(source)
     const after = byId.get(successor)
-    if (!before || !after || before.semester <= after.semester) continue
+    if (!before || !after || isTransferred(before.official) || before.semester <= after.semester) continue
     issues.push({
       key: `prerequisite:${source}:${successor}`,
       severity: before.semester - after.semester,

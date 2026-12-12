@@ -7,7 +7,7 @@ import { endpoints } from '../../api/endpoints'
 import { useAcademicContext } from '../../stores/academicContextStore'
 import { useAccess } from '../../stores/authStore'
 import type { CourseDetailContext } from '../curriculum/components/CurriculumBoard'
-import { getActiveCurriculum } from '../curriculum/services/curriculumApi'
+import { getActiveCurriculum, getPersonalCurriculum } from '../curriculum/services/curriculumApi'
 import { SimulationEditor } from './SimulationEditor'
 import { SimulationGallery } from './SimulationGallery'
 import { accreditedCourses, createSimulation, deleteSimulations, readSimulations, restoreSimulationCurriculum, saveSimulation, simulationScope, type OfficialGrades, type Simulation } from './simulationStorage'
@@ -61,7 +61,7 @@ function SimulationWorkspace({ scope, career, detailContext }: { scope: string; 
     setLoading(true)
     try {
       const [curriculum, record] = await Promise.all([
-        getActiveCurriculum(controller.signal),
+        getPersonalCurriculum(controller.signal),
         getOfficialRecord(controller.signal),
       ])
       if (!curriculum.semestres.some(semester => semester.materias.length)) {

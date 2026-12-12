@@ -9,14 +9,17 @@ const officialGrades = z.object({
   segundo_parcial: grade,
   examen_final: grade,
   nota_final: grade,
+  convalidada: z.boolean().optional(),
+  acreditada: z.boolean().optional(),
 })
 const simulationSchema = z.object({
   id: z.string().uuid(),
   name: z.string().trim().min(1).max(SIMULATION_NAME_LIMIT),
   createdAt: z.string(),
-  semesters: z.array(z.number().int().positive()),
+  semesters: z.array(z.number().finite()),
   curriculum: z.object({
-    originalSemesters: z.array(z.number().int().positive()),
+    originalSemesters: z.array(z.number().finite()),
+    labels: z.record(z.string(), z.string()).optional(),
     prerequisites: z.array(z.object({
       id: z.number(),
       materia_predecesora_id: z.number(),
@@ -29,8 +32,8 @@ const simulationSchema = z.object({
     name: z.string(),
     area: z.string(),
     credits: z.number().int().nonnegative().optional(),
-    semester: z.number().int().positive(),
-    originalSemester: z.number().int().positive().optional(),
+    semester: z.number().finite(),
+    originalSemester: z.number().finite().optional(),
     official: officialGrades.nullable(),
     hypothetical: grade,
   })),
@@ -39,9 +42,15 @@ const simulationSchema = z.object({
 export type Simulation = z.infer<typeof simulationSchema>
 export type OfficialGrades = Record<number, (z.infer<typeof officialGrades> & { acreditada?: boolean }) | undefined>
 
+export function isTransferred(grades: z.infer<typeof officialGrades> | null | undefined) {
+  return !!grades && (grades.convalidada === true ||
+    (grades.primer_parcial === null && grades.segundo_parcial === null &&
+      grades.examen_final === null && grades.nota_final !== null))
+}
+
 export function accreditedCourses(grades: OfficialGrades) {
   return new Set(Object.entries(grades)
-    .filter(([, grade]) => grade?.acreditada === true)
+    .filter(([, grade]) => grade?.acreditada === true || isTransferred(grade))
     .map(([id]) => Number(id)))
 }
 
@@ -79,7 +88,9 @@ export function deleteSimulations(scope: string, ids: readonly string[]) {
 function snapshotCurriculum(curriculum: ActiveCurriculum) {
   return {
     originalSemesters: curriculum.semestres.map(semester => semester.numero),
-    prerequisites: curriculum.prerrequisitos,
+    labels: Object.fromEntries(curriculum.semestres.map(semester =>
+      [String(semester.numero), semester.etiqueta ?? `Semestre ${semester.numero}`])),
+    prerequisites: curriculum.prerrequisitos.map(item => ({ ...item })),
   }
 }
 
@@ -123,7 +134,7 @@ export function createSimulation(curriculum: ActiveCurriculum, grades: OfficialG
       credits: course.creditos,
       semester: semester.numero,
       originalSemester: semester.numero,
-      official: grades[course.id] ?? null,
+      official: grades[course.id] ? officialGrades.parse(grades[course.id]) : null,
       hypothetical: null,
     }))),
   }

@@ -871,7 +871,7 @@ export function CurriculumBoard({
                   onMoveCourse(courseId, semester.numero)
                 }}
               >
-                <h3 className="semester-heading">Semestre {semester.numero}</h3>
+                <h3 className="semester-heading">{semester.etiqueta ?? `Semestre ${semester.numero}`}</h3>
                 {semesterSummary && <p className="simulation-semester-credits">{semesterSummary(semester.numero)}</p>}
                 <div className="semester-courses">
                   {semester.materias.map(course => <CourseCard

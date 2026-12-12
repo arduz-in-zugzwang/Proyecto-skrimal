@@ -5,14 +5,14 @@ import { readableError } from '../../../api/client'
 import { useAcademicContext } from '../../../stores/academicContextStore'
 import { useAccess } from '../../../stores/authStore'
 import { CurriculumBoard } from '../components/CurriculumBoard'
-import { getActiveCurriculum } from '../services/curriculumApi'
+import { getPersonalCurriculum } from '../services/curriculumApi'
 
 export function CurriculumPage() {
   const context = useAcademicContext()
   const userId = useAccess()?.usuario.id
   const curriculum = useQuery({
-    queryKey: ['active-curriculum', userId, context?.codigo],
-    queryFn: ({ signal }) => getActiveCurriculum(signal),
+    queryKey: ['personal-curriculum', userId, context?.codigo],
+    queryFn: ({ signal }) => getPersonalCurriculum(signal),
     enabled: userId != null && !!context,
   })
 

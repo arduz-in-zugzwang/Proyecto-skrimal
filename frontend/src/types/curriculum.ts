@@ -13,11 +13,14 @@ export interface CurriculumCourse {
   nombre: string
   creditos: number
   area: CurriculumArea
+  ubicacion?: 'real' | 'recomendada' | 'propuesta'
+  periodos_cursados?: string[]
 }
 
 export interface CurriculumSemester {
   id: number
   numero: number
+  etiqueta?: string
   materias: CurriculumCourse[]
 }
 
@@ -28,6 +31,8 @@ export interface CurriculumPrerequisite {
 }
 
 export interface ActiveCurriculum {
+  personalizada?: boolean
+  referencia_inicio?: string
   carrera: { id: number; nombre: string }
   malla: { id: number; nombre: string; version: number; pdf: string | null }
   semestres: CurriculumSemester[]

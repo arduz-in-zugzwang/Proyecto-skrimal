@@ -20,6 +20,10 @@ export function getActiveCurriculum(signal: AbortSignal) {
   return authenticatedGet<ActiveCurriculum>(endpoints.curriculum, signal)
 }
 
+export function getPersonalCurriculum(signal: AbortSignal) {
+  return authenticatedGet<ActiveCurriculum>(endpoints.curriculum + '?personal=1', signal)
+}
+
 export async function getCourseDetail(nodeId: number, signal: AbortSignal) {
   const result = await authenticatedGet<unknown>(endpoints.curriculumCourse(nodeId), signal)
   const detail = courseDetailSchema.parse(result)

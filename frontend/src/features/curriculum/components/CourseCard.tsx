@@ -3,6 +3,8 @@ import type { CurriculumCourse } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 
 export type BoardCourse = Pick<CurriculumCourse, 'id' | 'nombre' | 'codigo'> & {
+  ubicacion?: CurriculumCourse['ubicacion']
+  periodos_cursados?: string[]
   area: Pick<CurriculumCourse['area'], 'nombre'> & Partial<Pick<CurriculumCourse['area'], 'id'>>
 }
 

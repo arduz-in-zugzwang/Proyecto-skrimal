@@ -1,4 +1,4 @@
-export type NotificationKind = 'general' | 'anuncio_materia' | 'recordatorio_examen'
+export type NotificationKind = 'general' | 'anuncio_materia' | 'recordatorio_examen' | 'alerta_faltas'
 
 export interface StudentNotification {
   id: string

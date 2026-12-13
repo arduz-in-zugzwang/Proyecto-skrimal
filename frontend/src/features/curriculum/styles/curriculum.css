@@ -446,6 +446,10 @@ html:has(.course-detail[open]) { overflow: hidden; }
 .official-mark strong { display: block; font: bold 1.8rem/1.1 ui-monospace, monospace; }
 .absence-total > span { display: block; font-size: .78rem; }
 .absence-total strong { display: block; font: bold 1.4rem/1.1 ui-monospace, monospace; }
+.absence-limit { margin: .5rem 0 .2rem; padding: .45rem .7rem; border-left: 4px solid #9a9a9a; background: #f3f3f3; font-size: .85rem; }
+.absence-limit span { color: #555; }
+.absence-limit.is-proximo { border-left-color: #c77700; background: #fff4e0; }
+.absence-limit.is-alcanzado, .absence-limit.is-superado { border-left-color: #b3261e; background: #fde8e6; }
 .course-history table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .course-history th, .course-history td { padding: .4rem .2rem; text-align: center; border-bottom: 1px solid #ddd; }
 .course-history th:first-child { text-align: left; }

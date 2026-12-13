@@ -12,6 +12,7 @@ const KIND_LABELS: Record<NotificationKind, string> = {
   general: 'Anuncio general',
   anuncio_materia: 'Anuncio de materia',
   recordatorio_examen: 'Recordatorio de evaluación',
+  alerta_faltas: 'Alerta de faltas',
 }
 
 const dateFormat = new Intl.DateTimeFormat('es-BO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })

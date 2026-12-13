@@ -33,6 +33,7 @@ function SimulationAttemptGrades({ detail, attempt: latest, isLatest, saved, onC
   const [target, setTarget] = useState(String(saved?.target ?? 60))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const gradeInputs = useRef<Array<HTMLInputElement | null>>([])
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
 
@@ -56,11 +57,32 @@ function SimulationAttemptGrades({ detail, attempt: latest, isLatest, saved, onC
       if (!task.signal.aborted) setBusy(false)
     }
   }
+  function saveManualGrade(index: number, rawValue: string) {
+    if (!rawValue.trim()) return
+    const value = Number(rawValue)
+    if (!Number.isInteger(value) || value < 0 || value > 100) return
+    const values = keys.map((_, i) => recorded[i] ?? scenario?.values[i] ?? 0)
+    values[index] = value
+    const manualIndexes = [...new Set([...(scenario?.manualIndexes ?? []), index])]
+    onChange({ mode: 'manual', target: value, values, average: Math.floor((values.reduce((sum, item) => sum + item, 0) + 1) / 3), possible: true, recorded, manualIndexes })
+    setError('')
+  }
   return <>
     <table aria-label="Notas e inasistencias del intento">
       <thead><tr><th scope="col">Evaluación</th>{keys.map((key, index) => <th scope="col" key={key}>Parcial {index + 1}</th>)}</tr></thead>
       <tbody><tr><th scope="row">Notas</th>{recorded.map((value, index) => <td key={index}>
-        {value !== null ? value : scenario ? <span className="simulated-grade"><strong>{scenario.values[index]}</strong><small>Simulado</small></span> : '—'}
+        {value !== null ? value : editable ? <span className="simulation-grade-control">
+          <button type="button" className="simulation-grade-pencil" aria-label={`Editar nota hipotética de parcial ${index + 1}`}
+            title="Editar nota simulada" onClick={() => gradeInputs.current[index]?.focus()}>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m10.8 2.2 3 3L5.2 13.8l-3.5.7.7-3.5zM9.5 3.5l3 3" /></svg>
+          </button>
+          <input ref={element => { gradeInputs.current[index] = element }} aria-label={`Nota hipotética de parcial ${index + 1}`}
+            type="number" min="0" max="100" step="1" placeholder="_"
+            value={scenario && (scenario.mode !== 'manual' || scenario.manualIndexes?.includes(index)) ? scenario.values[index] : ''}
+            onChange={event => { const next = event.target.value; if (next === '' || (/^\d{1,3}$/.test(next) && Number(next) <= 100)) saveManualGrade(index, next) }} />
+        </span> : scenario && (scenario.mode !== 'manual' || scenario.manualIndexes?.includes(index))
+          ? <span className="simulated-grade"><strong>{scenario.values[index]}</strong><small>Simulado</small></span>
+          : '—'}
       </td>)}</tr>
         <tr><th scope="row">Faltas</th>{keys.map(key => <td key={key}>{grade?.faltas[key] ?? '—'}</td>)}</tr></tbody>
     </table>
@@ -69,7 +91,7 @@ function SimulationAttemptGrades({ detail, attempt: latest, isLatest, saved, onC
         <button type="button" disabled={busy} onClick={() => void calculate('minimum')}>Simular nota mínima final</button>
         <button type="button" disabled={busy} onClick={() => void calculate('maximum')}>Simular nota máxima final</button>
       </div>
-      <label>Nota objetivo final <input type="number" min="0" max="100" step="1" value={target}
+      <label>Nota final objetivo <input type="number" min="0" max="100" step="1" value={target}
         onChange={event => setTarget(event.target.value)} disabled={busy} /></label>
       <button type="button" disabled={busy} onClick={() => void calculate('target')}>Calcular nota objetivo</button>
       {busy && <p role="status">Calculando…</p>}

@@ -4,10 +4,11 @@ import type { ActiveCurriculum } from '../../types/curriculum'
 
 const grade = z.number().int().min(0).max(100).nullable()
 export const savedGradeScenario = z.object({
-  mode: z.enum(['minimum', 'maximum', 'target']), target: z.number().int().min(0).max(100),
+  mode: z.enum(['minimum', 'maximum', 'target', 'manual']), target: z.number().int().min(0).max(100),
   values: z.array(z.number().int().min(0).max(100)).length(3),
   average: z.number().int().min(0).max(100), possible: z.boolean(),
   recorded: z.array(grade).length(3),
+  manualIndexes: z.array(z.number().int().min(0).max(2)).optional(),
 })
 export type SavedGradeScenario = z.infer<typeof savedGradeScenario>
 export const SIMULATION_NAME_LIMIT = 80

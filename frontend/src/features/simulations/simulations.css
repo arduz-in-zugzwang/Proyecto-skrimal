@@ -92,7 +92,9 @@ main.workspace:has(> .simulations-page) {
   display: grid;
   align-items: start;
   gap: .25rem;
-  grid-template-columns: repeat(var(--semesters), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--semesters, 1), minmax(0, 1fr));
+  width: 94%;
+  margin-inline: auto;
   background: #f1f4f5;
   padding: .6rem;
   border-radius: .2rem;
@@ -273,5 +275,10 @@ main.workspace:has(> .simulations-page) {
 }
 
 .simulation-reset-dialog::backdrop { background: rgb(15 23 32 / .5); }
+.simulation-grade-pencil { display: inline-grid; place-items: center; min-width: 1.6rem; min-height: 1.6rem; margin: 0 0 0 .2rem; padding: .15rem; border: 0; border-radius: .2rem; background: transparent; color: #145b7a; vertical-align: middle; }
+.simulation-grade-pencil:hover { background: #e2f2fa; }
+.simulation-grade-control { display: inline-flex; align-items: center; justify-content: center; gap: .08rem; max-width: 100%; }
+.simulation-grade-control input { box-sizing: border-box; width: 2.6rem; min-width: 0; height: 1.55rem; margin: 0; padding: .05rem; font-size: .75rem; }
+.simulation-grade-pencil { flex: 0 0 auto; min-width: .9rem; min-height: 1.1rem; margin: 0; padding: .02rem; }
 .simulation-reset-dialog h2 { font: 700 1.2rem ui-monospace, monospace; }
 .simulation-reset-dialog .simulation-actions { margin-top: 1rem; }

@@ -29,8 +29,7 @@ function CreatePostForm() {
     queryKey: ['forum-courses', userId, context?.codigo],
     queryFn: ({ signal }) => getForumCourses(signal), enabled: !!context,
   })
-  const valid = !!course && !!title.trim() && title.trim().length <= 250 && !!content.trim()
-
+const valid = !!course && title.trim().length >= 10 && title.trim().length <= 250 && content.trim().length >= 10 && content.trim().length <= 40000
   async function publish() {
     if (!valid || pending.current) return
     const task = new AbortController()
@@ -63,11 +62,11 @@ function CreatePostForm() {
         {courses.data?.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}
       </select>
       <label htmlFor="post-title">Título *</label>
-      <input id="post-title" required maxLength={250} value={title} disabled={busy}
-        placeholder="Escribe un título" onChange={event => setTitle(event.target.value)} />
+      <input id="post-title" required minLength={10} maxLength={250} value={title} disabled={busy}
+             placeholder="Escribe un título" onChange={event => setTitle(event.target.value)}/>
       <label htmlFor="post-content">Contenido *</label>
-      <textarea id="post-content" required rows={8} value={content} disabled={busy}
-        placeholder="Comparte tu duda, información o aporte" onChange={event => setContent(event.target.value)} />
+      <textarea id="post-content" required minLength={10} maxLength={40000} rows={8} value={content} disabled={busy}
+        placeholder="Comparte tu duda, información o aporte" onChange={event => setContent(event.target.value)}/>
       {error && <p role="alert">{error}</p>}
       <div className="forum-create-actions">
         <button type="button" disabled={busy} onClick={() => navigate('/foro')}>Cancelar</button>

@@ -3,8 +3,8 @@ from rest_framework import serializers
 
 class CreatePostSerializer(serializers.Serializer):
     materia = serializers.IntegerField(min_value=1)
-    titulo = serializers.CharField(max_length=250, allow_blank=False, trim_whitespace=True)
-    contenido = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    titulo = serializers.CharField(min_length=10, max_length=250, allow_blank=False, trim_whitespace=True)
+    contenido = serializers.CharField(min_length=10, max_length=40000, allow_blank=False, trim_whitespace=True)
 
 
 class CourseSerializer(serializers.Serializer):

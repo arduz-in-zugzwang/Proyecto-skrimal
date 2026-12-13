@@ -8,6 +8,8 @@ import { getAreaColor } from '../../curriculum/utils/areaColors'
 import { CourseTag } from '../components/CourseTag'
 import { createForumComment, getForumPost, publishedOn } from '../services/forumApi'
 import { useAccess } from '../../../stores/authStore'
+import { commentThreads } from '../services/commentThreads'
+import { CommentReplyForm } from '../components/CommentReplyForm'
 
 export function ForumPostPage() {
   const { id = '' } = useParams()
@@ -21,6 +23,8 @@ function ForumPostContent({ id }: { id: string }) {
   const userId = useAccess()?.usuario.id
   const client = useQueryClient()
   const [expanded, setExpanded] = useState(false)
+  const [replyId, setReplyId] = useState<number | null>(null)
+  const [replySuccess, setReplySuccess] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -88,13 +92,23 @@ function ForumPostContent({ id }: { id: string }) {
           {success && <p role="status">Comentario publicado correctamente.</p>}
         </form>
         {post.data.comentarios.length === 0 && <p className="forum-status">Todavía no hay comentarios.</p>}
-        {post.data.comentarios.map(comment => <article key={comment.id} className="forum-comment">
+        {replySuccess && <p role="status">Respuesta publicada correctamente.</p>}
+        {commentThreads(post.data.comentarios).map(({ comment, depth }) => <article key={comment.id}
+          className={`forum-comment${depth ? ' forum-comment-reply' : ''}`}
+          style={{ marginLeft: `${Math.min(depth, 3) * 1}rem` }}>
           <div className="forum-comment-body">
           <header>
             <span className="forum-author">{comment.autor}</span>
             <time dateTime={comment.fecha}>{publishedOn(comment.fecha)}</time>
           </header>
+          {comment.responde_a && <p className="forum-reply-to">En respuesta a {comment.responde_a}</p>}
           <p className="forum-content">{comment.contenido}</p>
+          <button type="button" className="forum-reply-button" onClick={() => { setReplyId(comment.id); setReplySuccess(false) }}>Responder</button>
+          {replyId === comment.id && <CommentReplyForm key={comment.id} postId={id} parent={comment}
+            onCancel={() => setReplyId(null)} onSaved={async () => {
+              await client.invalidateQueries({ queryKey: ['forum-post', userId, context?.codigo, id] })
+              setReplyId(null); setReplySuccess(true)
+            }} />}
           </div>
         </article>)}
       </section>

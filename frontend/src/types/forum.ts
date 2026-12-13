@@ -15,6 +15,7 @@ export interface ForumPost {
 
 export interface ForumComment {
   id: number
+  parent_id?: number | null
   contenido: string
   autor: string
   fecha: string

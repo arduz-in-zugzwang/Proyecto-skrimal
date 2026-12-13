@@ -19,9 +19,9 @@ export function getForumPost(id: string, signal: AbortSignal, mine = false) {
   return authenticatedGet<ForumPostDetail>(endpoints.forumPosts + id + '/' + (mine ? '?mis_comentarios=1' : ''), signal)
 }
 
-export function createForumComment(id: string, contenido: string, signal: AbortSignal) {
+export function createForumComment(id: string, contenido: string, signal: AbortSignal, parent?: number) {
   return authenticatedGet<ForumComment>(endpoints.forumPosts + id + '/comments/', signal,
-    { method: 'POST', body: JSON.stringify({ contenido }) })
+    { method: 'POST', body: JSON.stringify({ contenido, ...(parent ? { parent } : {}) }) })
 }
 
 const dateFormat = new Intl.DateTimeFormat('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })

@@ -80,6 +80,9 @@
 .forum-comment-form.is-expanded textarea { min-height: 5rem; resize: vertical; border-bottom: 2px solid #333; }
 .forum-comment-editor-row { display: flex; gap: .8rem; align-items: flex-start; }
 .forum-comment-body { flex: 1; min-width: 0; }
+.forum-comment-reply { border-left: 1px solid #c6c6bd; }
+.forum-comment .forum-reply-button { padding: .25rem .5rem; margin: .25rem 0; background: transparent; color: #333; border: 0; border-radius: .5rem; font: inherit; font-size: .85rem; font-weight: 650; }
+.forum-comment .forum-reply-button:hover { background: #e6efcf; }
 .forum-comment-actions { display: flex; gap: .6rem; }
 .forum-comment-form-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .forum-comment-form button { border-radius: 1rem; padding: .4rem 1rem; margin: 0; }

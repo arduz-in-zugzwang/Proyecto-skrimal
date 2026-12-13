@@ -38,11 +38,11 @@ class ForumPostTests(TestCase):
         self.assertIn(comment.pk, [item['id'] for item in mine])
         self.assertEqual(len(mine), 2)
 
-    def test_comment_limits_missing_post_and_no_replies(self):
+    def test_comment_limits_missing_post_and_invalid_parent(self):
         url = f'/api/v1/forum/posts/{self.newest.pk}/comments/'
         count = ForumComment.objects.count()
         for payload in ({}, {'contenido': ' \n\t '}, {'contenido': 'a' * 5001},
-                        {'contenido': 'Hola', 'parent': 1}):
+                        {'contenido': 'Hola', 'parent': 999999}):
             with self.subTest(payload=str(payload)[:50]):
                 self.assertEqual(self.student.post(url, payload, format='json').status_code, 400)
         self.assertEqual(ForumComment.objects.count(), count)
@@ -52,6 +52,24 @@ class ForumPostTests(TestCase):
         self.assertEqual(self.student.post('/api/v1/forum/posts/999999/comments/', {'contenido': 'Hola'}, format='json').status_code, 404)
         deleted = ForumPost.objects.exclude(pk__in=[self.old.pk, self.new.pk, self.newest.pk]).get()
         self.assertEqual(self.student.post(f'/api/v1/forum/posts/{deleted.pk}/comments/', {'contenido': 'Hola'}, format='json').status_code, 404)
+
+    def test_replies_to_comments_and_replies_belong_to_same_post(self):
+        parent = ForumComment.objects.filter(post=self.newest, parent__isnull=True).first()
+        url = f'/api/v1/forum/posts/{self.newest.pk}/comments/'
+        reply = self.student.post(url, {'contenido': 'Primera respuesta', 'parent': parent.pk}, format='json')
+        self.assertEqual(reply.status_code, 201)
+        self.assertEqual(reply.data['parent_id'], parent.pk)
+        nested = self.student.post(url, {'contenido': 'Respuesta a la respuesta', 'parent': reply.data['id']}, format='json')
+        self.assertEqual(nested.status_code, 201)
+        self.assertEqual(nested.data['parent_id'], reply.data['id'])
+        self.assertEqual(nested.data['responde_a'], self.ana.full_name)
+        record = ForumComment.objects.get(pk=nested.data['id'])
+        self.assertEqual(record.post_id, self.newest.pk)
+        self.assertEqual(record.versions.get().action_user_id, self.ana.pk)
+        other = self.comment(self.new, self.beto, 'Otra publicación')
+        deleted = ForumComment.objects.filter(post=self.newest, versions__audit_status=AuditStatus.DELETED).first()
+        for pk in (other.pk, deleted.pk):
+            self.assertEqual(self.student.post(url, {'contenido': 'Respuesta', 'parent': pk}, format='json').status_code, 400)
 
     def test_comment_and_version_are_atomic(self):
         from apps.forum.services import create_comment

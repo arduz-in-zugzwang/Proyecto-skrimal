@@ -3,11 +3,7 @@ from rest_framework import serializers
 
 class CreateCommentSerializer(serializers.Serializer):
     contenido = serializers.CharField(min_length=1, max_length=5000, allow_blank=False, trim_whitespace=True)
-
-    def validate(self, attrs):
-        if any(key in self.initial_data for key in ('parent', 'responde_a', 'id_coment_padre')):
-            raise serializers.ValidationError('Solo se permiten comentarios sobre la publicación.')
-        return attrs
+    parent = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
 
 
 class CreatePostSerializer(serializers.Serializer):
@@ -34,6 +30,7 @@ class PostSerializer(serializers.Serializer):
 
 class CommentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
+    parent_id = serializers.IntegerField(allow_null=True)
     contenido = serializers.CharField(source='last_content')
     autor = serializers.CharField(source='author.full_name')
     fecha = serializers.DateTimeField(source='published_at')

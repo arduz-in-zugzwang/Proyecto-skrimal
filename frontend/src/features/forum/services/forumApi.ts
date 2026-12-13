@@ -1,6 +1,6 @@
 import { authenticatedGet } from '../../../api/authenticated'
 import { endpoints } from '../../../api/endpoints'
-import type { ForumCourse, ForumPost, ForumPostDetail } from '../../../types/forum'
+import type { ForumComment, ForumCourse, ForumPost, ForumPostDetail } from '../../../types/forum'
 
 export function getForumCourses(signal: AbortSignal) {
   return authenticatedGet<ForumCourse[]>('/forum/courses/', signal)
@@ -15,8 +15,13 @@ export function getForumPosts(courseName: string, signal: AbortSignal) {
   return authenticatedGet<ForumPost[]>(endpoints.forumPosts + query, signal)
 }
 
-export function getForumPost(id: string, signal: AbortSignal) {
-  return authenticatedGet<ForumPostDetail>(endpoints.forumPosts + id + '/', signal)
+export function getForumPost(id: string, signal: AbortSignal, mine = false) {
+  return authenticatedGet<ForumPostDetail>(endpoints.forumPosts + id + '/' + (mine ? '?mis_comentarios=1' : ''), signal)
+}
+
+export function createForumComment(id: string, contenido: string, signal: AbortSignal) {
+  return authenticatedGet<ForumComment>(endpoints.forumPosts + id + '/comments/', signal,
+    { method: 'POST', body: JSON.stringify({ contenido }) })
 }
 
 const dateFormat = new Intl.DateTimeFormat('es-BO', { day: 'numeric', month: 'long', year: 'numeric' })

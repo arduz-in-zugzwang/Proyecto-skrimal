@@ -1,6 +1,15 @@
 from rest_framework import serializers
 
 
+class CreateCommentSerializer(serializers.Serializer):
+    contenido = serializers.CharField(min_length=1, max_length=5000, allow_blank=False, trim_whitespace=True)
+
+    def validate(self, attrs):
+        if any(key in self.initial_data for key in ('parent', 'responde_a', 'id_coment_padre')):
+            raise serializers.ValidationError('Solo se permiten comentarios sobre la publicación.')
+        return attrs
+
+
 class CreatePostSerializer(serializers.Serializer):
     materia = serializers.IntegerField(min_value=1)
     titulo = serializers.CharField(min_length=10, max_length=250, allow_blank=False, trim_whitespace=True)

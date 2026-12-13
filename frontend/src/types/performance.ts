@@ -16,6 +16,13 @@ export interface SemesterPerformance {
 }
 
 export interface Performance {
+  progreso: {
+    puntos: { periodo: string; acreditadas_acumuladas: number }[]
+    total_materias: number
+    acreditadas: number
+    pendientes_malla: number
+    porcentaje: number | null
+  }
   semestres: SemesterPerformance[]
   actual: SemesterPerformance | null
   acumulado: { promedio: number | null; creditos: number; materias: number }

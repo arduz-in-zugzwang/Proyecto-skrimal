@@ -10,32 +10,58 @@
 .performance-back { color: #111; font-size: 2rem; line-height: 1; text-decoration: none; }
 .performance-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(12rem, 1fr);
-  grid-template-areas: 'chart side' 'semesters side';
-  gap: 1.1rem 2rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
 }
-.performance-chart-box { grid-area: chart; padding: .4rem .6rem .2rem; background: #fff; }
-.performance-side { grid-area: side; display: grid; gap: 1.1rem; }
-.performance-semesters { grid-area: semesters; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem 1.6rem; }
-.performance-stat h3 {
-  margin: 0 0 .5rem;
-  min-height: 2.6em;
-  font-size: .9rem;
-  font-weight: 800;
-  line-height: 1.3;
-  text-align: center;
-}
-.performance-page .performance-stat p {
-  margin: 0;
-  padding: 1.6rem .5rem;
+.performance-chart-box, .performance-results {
   background: #fff;
+  padding: 1rem clamp(.75rem, 2vw, 1.5rem);
+}
+.performance-layout h3 {
   font-size: 1.05rem;
   font-weight: 800;
-  text-align: center;
+}
+.performance-averages {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: .9rem 0;
+}
+.performance-averages .performance-stat + .performance-stat { border-left: 1px solid #c8d0da; padding-left: 1.25rem; }
+.performance-averages .performance-stat:first-child { padding-right: 1.25rem; }
+.performance-stat h4 { font-size: .9rem; font-weight: 600; }
+.performance-stat p { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+.performance-history { margin: 0; border-top: 1px solid #c8d0da; }
+.performance-history summary { padding-top: .65rem; font-size: .9rem; font-weight: 700; }
+.performance-history .performance-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: .5rem 0;
+  border-bottom: 1px solid #e3e3e3;
+}
+.performance-history .performance-stat:last-child { border-bottom: 0; }
+.performance-history .performance-stat p { grid-column: 2; grid-row: 1 / span 2; font-size: 1.05rem; }
+.performance-history .performance-stat small { grid-column: 1; margin: 0; }
+.progress-chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
 }
 .progress-chart { margin: 0; }
-.progress-chart svg { display: block; width: 100%; height: auto; font-family: system-ui, sans-serif; font-size: 12px; fill: #555; }
+.performance-progress-summary { margin: .25rem 0 0; text-align: center; color: #444; font: .85rem/1.5 system-ui, sans-serif; }
+.progress-chart-selector, .progress-chart-empty { margin: 0 0 0 auto; width: fit-content; font: .8rem/1.5 system-ui, sans-serif; }
+.progress-chart-selector { position: relative; }
+.progress-chart-changed { color: #82521f; font-size: .75rem; }
+.progress-chart-selector summary { padding: .2rem .5rem; border: 1px solid #bbb; border-radius: .3rem; text-decoration: none; }
+.progress-chart-options {
+  position: absolute; right: 0; z-index: 1; width: min(18rem, 75vw); max-height: 12rem; overflow: auto;
+  padding: .4rem .6rem; border: 1px solid #bbb; border-radius: .3rem; background: white;
+}
+.progress-chart-options label { display: flex; align-items: baseline; gap: .5rem; padding: .2rem; font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.progress-chart-plot { overflow-x: auto; }
+.progress-chart-plot svg { display: block; width: 100%; min-width: 40rem; height: auto; font: 500 13px system-ui, sans-serif; fill: #333; }
 .progress-chart .progress-chart-title { font-size: 13px; fill: #333; }
 .progress-chart-grid { stroke: #e3e3e3; }
 .progress-chart-legend {
@@ -48,10 +74,29 @@
   font-size: .78rem;
   color: #444;
 }
-.progress-chart-legend span { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.progress-chart-legend span { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; overflow-wrap: anywhere; }
+.progress-chart-legend svg { flex-shrink: 0; }
+.progress-chart-plot circle { cursor: pointer; }
+.progress-chart-plot circle:focus-visible { outline: 2px solid #1f3a5f; outline-offset: 2px; }
+.progress-chart-tooltip {
+  position: fixed;
+  z-index: 10;
+  width: min(18rem, calc(100vw - 1rem));
+  padding: .55rem .75rem;
+  border: 1px solid #adb9c7;
+  border-radius: .35rem;
+  background: white;
+  color: #1f3a5f;
+  font: .85rem/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 6px #1f3a5f20;
+  pointer-events: none;
+}
+.progress-tooltip-line { margin-top: .3rem; border-top: 1px solid #e3e3e3; padding-top: .3rem; }
 .performance-status { padding: 1rem; text-align: center; color: #333; }
-@media (max-width: 760px) {
-  .performance-layout { grid-template-columns: 1fr; grid-template-areas: 'chart' 'side' 'semesters'; }
+@media (max-width: 34rem) {
+  .performance-averages .performance-stat + .performance-stat { padding-left: .65rem; }
+  .performance-averages .performance-stat:first-child { padding-right: .65rem; }
 }
 .performance-stat small { display: block; margin-top: .3rem; color: #666; font-size: .72rem; font-weight: 500; }
 .performance-stat small.performance-period { color: #1f3a5f; font-size: .78rem; font-weight: 700; letter-spacing: .02em; }

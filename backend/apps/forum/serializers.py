@@ -1,6 +1,11 @@
 from rest_framework import serializers
 
 
+class CreateCommentSerializer(serializers.Serializer):
+    contenido = serializers.CharField(min_length=1, max_length=5000, allow_blank=False, trim_whitespace=True)
+    parent = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
+
+
 class CreatePostSerializer(serializers.Serializer):
     materia = serializers.IntegerField(min_value=1)
     titulo = serializers.CharField(min_length=10, max_length=250, allow_blank=False, trim_whitespace=True)
@@ -25,6 +30,7 @@ class PostSerializer(serializers.Serializer):
 
 class CommentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
+    parent_id = serializers.IntegerField(allow_null=True)
     contenido = serializers.CharField(source='last_content')
     autor = serializers.CharField(source='author.full_name')
     fecha = serializers.DateTimeField(source='published_at')

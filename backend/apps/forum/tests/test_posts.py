@@ -1,6 +1,7 @@
 """PB-13: el estudiante ve las publicaciones del foro, las filtra por materia y abre una con sus comentarios."""
 from datetime import timedelta
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core.cache import cache
@@ -18,6 +19,66 @@ PASSWORD = 'Clave-demo-del-test!'
 
 @skipUnless(settings.JWT_AVAILABLE, 'Requiere Simple JWT y las tablas de blacklist de pruebas.')
 class ForumPostTests(TestCase):
+    def test_comment_creation_and_own_filter(self):
+        url = f'/api/v1/forum/posts/{self.newest.pk}/comments/'
+        response = self.student.post(url, {'contenido': '  Gracias!  ', 'autor': self.beto.pk}, format='json')
+        self.assertEqual(response.status_code, 201)
+        comment = ForumComment.objects.get(pk=response.data['id'])
+        self.assertEqual((comment.author_id, comment.post_id, comment.parent_id),
+                         (self.ana.pk, self.newest.pk, None))
+        self.assertEqual(response.data['autor'], self.ana.full_name)
+        self.assertTrue(response.data['fecha'])
+        version = comment.versions.get()
+        self.assertEqual((version.content, version.action_user_id, version.version_number), ('Gracias!', self.ana.pk, 1))
+        detail_url = f'/api/v1/forum/posts/{self.newest.pk}/'
+        all_items = self.student.get(detail_url).json()['comentarios']
+        self.assertEqual(all_items[0]['id'], comment.pk)
+        mine = self.student.get(detail_url + '?mis_comentarios=1').json()['comentarios']
+        self.assertTrue(all(item['autor'] == self.ana.full_name for item in mine))
+        self.assertIn(comment.pk, [item['id'] for item in mine])
+        self.assertEqual(len(mine), 2)
+
+    def test_comment_limits_missing_post_and_invalid_parent(self):
+        url = f'/api/v1/forum/posts/{self.newest.pk}/comments/'
+        count = ForumComment.objects.count()
+        for payload in ({}, {'contenido': ' \n\t '}, {'contenido': 'a' * 5001},
+                        {'contenido': 'Hola', 'parent': 999999}):
+            with self.subTest(payload=str(payload)[:50]):
+                self.assertEqual(self.student.post(url, payload, format='json').status_code, 400)
+        self.assertEqual(ForumComment.objects.count(), count)
+        for text in ('a', 'a' * 5000):
+            self.assertEqual(self.student.post(url, {'contenido': text}, format='json').status_code, 201)
+        self.assertEqual(APIClient().post(url, {'contenido': 'Hola'}, format='json').status_code, 401)
+        self.assertEqual(self.student.post('/api/v1/forum/posts/999999/comments/', {'contenido': 'Hola'}, format='json').status_code, 404)
+        deleted = ForumPost.objects.exclude(pk__in=[self.old.pk, self.new.pk, self.newest.pk]).get()
+        self.assertEqual(self.student.post(f'/api/v1/forum/posts/{deleted.pk}/comments/', {'contenido': 'Hola'}, format='json').status_code, 404)
+
+    def test_replies_to_comments_and_replies_belong_to_same_post(self):
+        parent = ForumComment.objects.filter(post=self.newest, parent__isnull=True).first()
+        url = f'/api/v1/forum/posts/{self.newest.pk}/comments/'
+        reply = self.student.post(url, {'contenido': 'Primera respuesta', 'parent': parent.pk}, format='json')
+        self.assertEqual(reply.status_code, 201)
+        self.assertEqual(reply.data['parent_id'], parent.pk)
+        nested = self.student.post(url, {'contenido': 'Respuesta a la respuesta', 'parent': reply.data['id']}, format='json')
+        self.assertEqual(nested.status_code, 201)
+        self.assertEqual(nested.data['parent_id'], reply.data['id'])
+        self.assertEqual(nested.data['responde_a'], self.ana.full_name)
+        record = ForumComment.objects.get(pk=nested.data['id'])
+        self.assertEqual(record.post_id, self.newest.pk)
+        self.assertEqual(record.versions.get().action_user_id, self.ana.pk)
+        other = self.comment(self.new, self.beto, 'Otra publicación')
+        deleted = ForumComment.objects.filter(post=self.newest, versions__audit_status=AuditStatus.DELETED).first()
+        for pk in (other.pk, deleted.pk):
+            self.assertEqual(self.student.post(url, {'contenido': 'Respuesta', 'parent': pk}, format='json').status_code, 400)
+
+    def test_comment_and_version_are_atomic(self):
+        from apps.forum.services import create_comment
+        before = ForumComment.objects.count()
+        with patch('apps.forum.services.CommentVersion.objects.create', side_effect=RuntimeError('Fallo de prueba')):
+            with self.assertRaises(RuntimeError):
+                create_comment(self.ana, self.newest.pk, 'Hola')
+        self.assertEqual(ForumComment.objects.count(), before)
+
     def test_creates_post_and_initial_version_with_authenticated_author(self):
         code = StudentCode.objects.get(code='00201')
         semester = CurriculumSemester.objects.create(curriculum=code.curriculum, number=1)
@@ -111,7 +172,7 @@ class ForumPostTests(TestCase):
         post = self.student.get(f'/api/v1/forum/posts/{self.newest.pk}/').json()
         self.assertEqual(post['titulo'], 'Apuntes para el parcial 2')
         self.assertEqual([(c['contenido'], c['responde_a']) for c in post['comentarios']],
-                         [('Fue un material muy útil, gracias!', None), ('De nada', self.ana.full_name)])
+                         [('De nada', self.ana.full_name), ('Fue un material muy útil, gracias!', None)])
 
         deleted = ForumPost.objects.exclude(pk__in=[self.old.pk, self.new.pk, self.newest.pk]).get()
         self.assertEqual(self.student.get(f'/api/v1/forum/posts/{deleted.pk}/').status_code, 404)

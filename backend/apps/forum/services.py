@@ -7,6 +7,23 @@ from rest_framework.exceptions import ValidationError
 from apps.catalog.models import Course
 
 from .models import AuditStatus, CommentVersion, ForumComment, ForumPost, PostVersion
+from django.http import Http404
+
+
+@transaction.atomic
+def create_comment(author, post_id, contenido, parent=None):
+    post = visible_post(post_id)
+    if post is None:
+        raise Http404('La publicación no existe o fue eliminada.')
+    parent_comment = None
+    if parent is not None:
+        parent_comment = visible_comments(post).filter(pk=parent).first()
+        if parent_comment is None:
+            raise ValidationError({'parent': 'El comentario no está disponible en esta publicación.'})
+    comment = ForumComment.objects.create(post=post, author=author, parent=parent_comment)
+    CommentVersion.objects.create(comment=comment, version_number=1, content=contenido,
+                                  action_user=author, audit_status=AuditStatus.CREATED)
+    return visible_comments(post).get(pk=comment.pk)
 
 
 def available_courses(student_code):
@@ -64,9 +81,9 @@ def visible_post(pk):
 
 
 def visible_comments(post):
-    """Comentarios de la publicación en orden cronológico."""
+    """Comentarios de la publicación, del más nuevo al más antiguo."""
     return _with_last_version(
         ForumComment.objects.filter(post=post).select_related('author', 'parent__author'),
         CommentVersion.objects.filter(comment=OuterRef('pk')),
         ('content',),
-    ).order_by('published_at', 'pk')
+    ).order_by('-published_at', '-pk')

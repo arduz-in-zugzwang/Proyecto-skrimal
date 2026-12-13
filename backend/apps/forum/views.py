@@ -6,6 +6,19 @@ from rest_framework.permissions import IsAuthenticated
 
 from .serializers import PostDetailSerializer, PostSerializer, CreatePostSerializer, CourseSerializer
 from .services import visible_comments, visible_post, visible_posts, create_post, available_courses
+from .services import create_comment
+from .serializers import CreateCommentSerializer, CommentSerializer
+
+
+class ForumCommentCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        active_code(request)
+        form = CreateCommentSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        comment = create_comment(request.user, pk, **form.validated_data)
+        return Response(CommentSerializer(comment).data, status=201)
 
 
 def active_code(request):
@@ -45,4 +58,7 @@ class ForumPostDetailView(APIView):
         post = visible_post(pk)
         if post is None:
             raise Http404('La publicación no existe o fue eliminada.')
-        return Response(PostDetailSerializer(post, context={'comments': visible_comments(post)}).data)
+        comments = visible_comments(post)
+        if request.query_params.get('mis_comentarios') == '1':
+            comments = comments.filter(author=request.user)
+        return Response(PostDetailSerializer(post, context={'comments': comments}).data)

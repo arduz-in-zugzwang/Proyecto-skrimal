@@ -32,7 +32,7 @@ class ForumPostTests(TestCase):
         self.assertEqual((version.content, version.action_user_id, version.version_number), ('Gracias!', self.ana.pk, 1))
         detail_url = f'/api/v1/forum/posts/{self.newest.pk}/'
         all_items = self.student.get(detail_url).json()['comentarios']
-        self.assertEqual(all_items[-1]['id'], comment.pk)
+        self.assertEqual(all_items[0]['id'], comment.pk)
         mine = self.student.get(detail_url + '?mis_comentarios=1').json()['comentarios']
         self.assertTrue(all(item['autor'] == self.ana.full_name for item in mine))
         self.assertIn(comment.pk, [item['id'] for item in mine])
@@ -154,7 +154,7 @@ class ForumPostTests(TestCase):
         post = self.student.get(f'/api/v1/forum/posts/{self.newest.pk}/').json()
         self.assertEqual(post['titulo'], 'Apuntes para el parcial 2')
         self.assertEqual([(c['contenido'], c['responde_a']) for c in post['comentarios']],
-                         [('Fue un material muy útil, gracias!', None), ('De nada', self.ana.full_name)])
+                         [('De nada', self.ana.full_name), ('Fue un material muy útil, gracias!', None)])
 
         deleted = ForumPost.objects.exclude(pk__in=[self.old.pk, self.new.pk, self.newest.pk]).get()
         self.assertEqual(self.student.get(f'/api/v1/forum/posts/{deleted.pk}/').status_code, 404)

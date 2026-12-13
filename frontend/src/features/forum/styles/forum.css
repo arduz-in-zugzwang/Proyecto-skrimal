@@ -63,22 +63,26 @@
 .forum-comments { margin-top: 2.2rem; }
 .forum-comments h3 { margin-bottom: .8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; }
 .forum-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: .8rem;
   margin-bottom: .9rem;
   padding: .8rem 1rem;
-  border: 1px solid #d9d3c0;
-  border-radius: .6rem;
-  background: #fff;
+  border: 0;
+  background: transparent;
 }
 .forum-comment header { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
 .forum-comment .forum-content { margin: .5rem 0 .2rem; font-size: .93rem; }
 .forum-reply-to { color: #6b6b6b; font-size: .8rem; }
 .forum-status { padding: 1rem; text-align: center; color: #555; }
 .forum-comment-form { display: grid; gap: .5rem; margin: 1rem 0; }
-.forum-comment-form textarea { box-sizing: border-box; width: 100%; padding: .7rem; border: 1px solid #777; border-radius: .7rem; background: #fff; color: #171717; font: inherit; resize: vertical; min-height: 5rem; }
+.forum-comment-form textarea { box-sizing: border-box; width: 100%; padding: .5rem 0; border: 0; border-bottom: 1px solid #777; border-radius: 0; background: transparent; color: #171717; font: inherit; resize: none; min-width: 0; min-height: 2.5rem; }
+.forum-comment-form.is-expanded textarea { min-height: 5rem; resize: vertical; border-bottom: 2px solid #333; }
+.forum-comment-editor-row { display: flex; gap: .8rem; align-items: flex-start; }
+.forum-comment-body { flex: 1; min-width: 0; }
+.forum-comment-actions { display: flex; gap: .6rem; }
 .forum-comment-form-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
-.forum-comment-form button, .forum-comment-filters button { border-radius: 1rem; padding: .4rem 1rem; margin: 0; }
-.forum-comment-filters { display: flex; gap: .6rem; margin: 1rem 0; }
-.forum-comment-filters button[aria-pressed="true"] { background: #e6efcf; color: #171717; border: 1px solid #637646; }
+.forum-comment-form button { border-radius: 1rem; padding: .4rem 1rem; margin: 0; }
 .forum-create-button { margin-left: auto; flex-shrink: 0; padding: .4rem 1rem; border: 2px solid #222; border-radius: 2rem; background: white; color: #111; text-decoration: none; font-family: ui-monospace, monospace; }
 .forum-create-title { margin: .5rem 0 1rem; font-size: 1.6rem; font-weight: 800; }
 .forum-create-form { display: grid; gap: .65rem; padding: clamp(1rem, 3vw, 2rem); background: #c9d2d8; border-radius: .7rem; color: #171717; }

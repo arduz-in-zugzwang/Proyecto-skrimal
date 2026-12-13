@@ -76,9 +76,9 @@ def visible_post(pk):
 
 
 def visible_comments(post):
-    """Comentarios de la publicación en orden cronológico."""
+    """Comentarios de la publicación, del más nuevo al más antiguo."""
     return _with_last_version(
         ForumComment.objects.filter(post=post).select_related('author', 'parent__author'),
         CommentVersion.objects.filter(comment=OuterRef('pk')),
         ('content',),
-    ).order_by('published_at', 'pk')
+    ).order_by('-published_at', '-pk')

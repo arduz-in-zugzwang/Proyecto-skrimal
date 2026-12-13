@@ -20,7 +20,7 @@ function ForumPostContent({ id }: { id: string }) {
   const context = useAcademicContext()
   const userId = useAccess()?.usuario.id
   const client = useQueryClient()
-  const [mine, setMine] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -36,7 +36,7 @@ function ForumPostContent({ id }: { id: string }) {
     try {
       await createForumComment(id, text.trim(), task.signal)
       if (task.signal.aborted) return
-      setText(''); setSuccess(true)
+      setText(''); setExpanded(false); setSuccess(true)
       await client.invalidateQueries({ queryKey: ['forum-post', userId, context?.codigo, id] })
     } catch (err) {
       if (!task.signal.aborted) setError(readableError(err))
@@ -45,8 +45,8 @@ function ForumPostContent({ id }: { id: string }) {
     }
   }
   const post = useQuery({
-    queryKey: ['forum-post', userId, context?.codigo, id, mine],
-    queryFn: ({ signal }) => getForumPost(id, signal, mine),
+    queryKey: ['forum-post', userId, context?.codigo, id],
+    queryFn: ({ signal }) => getForumPost(id, signal),
     enabled: Boolean(context) && /^\d+$/.test(id),
   })
 
@@ -73,28 +73,29 @@ function ForumPostContent({ id }: { id: string }) {
 
       <section className="forum-comments" aria-labelledby="forum-comments-title">
         <h3 id="forum-comments-title">Comentarios ({post.data.comentarios.length})</h3>
-        <form className="forum-comment-form" onSubmit={event => { event.preventDefault(); void comment() }}>
-          <label htmlFor="comment-content">Únete a la conversación</label>
-          <textarea id="comment-content" required minLength={1} maxLength={5000} rows={3}
-            aria-describedby="comment-count" placeholder="Escribe tu comentario…" value={text} disabled={busy}
+        <form className={`forum-comment-form${expanded ? ' is-expanded' : ''}`} onSubmit={event => { event.preventDefault(); void comment() }}>
+          <div className="forum-comment-editor-row">
+          <textarea id="comment-content" required minLength={1} maxLength={5000} rows={expanded ? 3 : 1}
+            aria-label="Añade un comentario" aria-describedby={expanded ? 'comment-count' : undefined}
+            onFocus={() => setExpanded(true)} placeholder="Añade un comentario…" value={text} disabled={busy}
             onChange={event => { setText(event.target.value); setSuccess(false) }} />
-          <div className="forum-comment-form-footer"><small id="comment-count">{length} / 5.000 caracteres</small>
-            <button type="submit" disabled={busy || !length || length > 5000}>{busy ? 'Publicando…' : 'Comentar'}</button></div>
+          </div>
+          {expanded && <div className="forum-comment-form-footer"><small id="comment-count">{length} / 5.000 caracteres</small>
+            <div className="forum-comment-actions">
+            <button type="button" disabled={busy} onClick={() => { setText(''); setExpanded(false); setError(''); setSuccess(false) }}>Cancelar</button>
+            <button type="submit" disabled={busy || !length || length > 5000}>{busy ? 'Publicando…' : 'Comentar'}</button></div></div>}
           {error && <p role="alert">{error}</p>}
           {success && <p role="status">Comentario publicado correctamente.</p>}
         </form>
-        <div className="forum-comment-filters" role="group" aria-label="Filtrar comentarios">
-          <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Todos</button>
-          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Mis comentarios</button>
-        </div>
-        {post.data.comentarios.length === 0 && <p className="forum-status">{mine ? 'Todavía no has comentado esta publicación.' : 'Todavía no hay comentarios.'}</p>}
+        {post.data.comentarios.length === 0 && <p className="forum-status">Todavía no hay comentarios.</p>}
         {post.data.comentarios.map(comment => <article key={comment.id} className="forum-comment">
+          <div className="forum-comment-body">
           <header>
             <span className="forum-author">{comment.autor}</span>
-            {comment.responde_a && <span className="forum-reply-to">Respuesta a {comment.responde_a}</span>}
+            <time dateTime={comment.fecha}>{publishedOn(comment.fecha)}</time>
           </header>
           <p className="forum-content">{comment.contenido}</p>
-          <time dateTime={comment.fecha}>{publishedOn(comment.fecha)}</time>
+          </div>
         </article>)}
       </section>
     </>}

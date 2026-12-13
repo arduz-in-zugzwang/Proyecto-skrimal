@@ -6,7 +6,9 @@ PB-19: cada promedio se identifica con su periodo y no se calcula hasta tener to
 """
 import re
 
-from .import_services import normalize
+from apps.catalog.models import CurriculumCourse
+
+from .import_services import is_prep, normalize
 from .models import CourseEnrollment, EnrollmentStatus
 
 ACCREDITED = (EnrollmentStatus.PASSED, EnrollmentStatus.TRANSFERRED, EnrollmentStatus.PROFICIENCY)
@@ -72,6 +74,42 @@ def semester_average(enrollments):
     return {**average, 'pendientes': missing}
 
 
+def official_progress(curriculum_id, enrollments):
+    """PB-18: una acreditación por materia curricular, incluso en el semestre en curso."""
+    catalog = CurriculumCourse.objects.filter(semester__curriculum_id=curriculum_id).values_list(
+        'course_id', 'course__name')
+    required = {course_id for course_id, name in catalog if not is_prep(name)}
+    accredited = set()
+    by_period = {}
+    for enrollment in enrollments:
+        course_id = enrollment.curriculum_course.course_id
+        name = normalize(enrollment.academic_period.name)
+        if course_id not in required or is_prep(name) or any(word in name for word in INTENSIVE):
+            continue
+        passed = enrollment.status in ACCREDITED
+        if passed:
+            accredited.add(course_id)
+        # Una acreditación sin período regular identificable cuenta solo en el resumen.
+        match = re.fullmatch(r'(\d{4})\s*-\s*(I|II|1|2)', period_label(name))
+        if match:
+            year, term = match.groups()
+            label = f"{year}-{'I' if term in ('I', '1') else 'II'}"
+            period_courses = by_period.setdefault(label, set())
+            if passed:
+                period_courses.add(course_id)
+
+    points = []
+    dated = set()
+    for period, courses in sorted(by_period.items()):
+        dated.update(courses)
+        points.append({'periodo': period, 'acreditadas_acumuladas': len(dated)})
+    total, count = len(required), len(accredited)
+    return {
+        'puntos': points, 'total_materias': total, 'acreditadas': count,
+        'pendientes_malla': total - count, 'porcentaje': round(100 * count / total, 2) if total else None,
+    }
+
+
 def performance(student_code):
     enrollments = list(CourseEnrollment.objects.filter(
         student_code=student_code,
@@ -105,4 +143,5 @@ def performance(student_code):
         'semestres': semesters,
         'actual': current,
         'acumulado': weighted_average(latest.values()),
+        'progreso': official_progress(student_code.curriculum_id, enrollments),
     }

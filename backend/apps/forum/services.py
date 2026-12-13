@@ -2,8 +2,28 @@
 import unicodedata
 
 from django.db.models import OuterRef, Subquery
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
+from apps.catalog.models import Course
 
 from .models import AuditStatus, CommentVersion, ForumComment, ForumPost, PostVersion
+
+
+def available_courses(student_code):
+    return Course.objects.filter(
+        is_active=True, curriculum_courses__semester__curriculum_id=student_code.curriculum_id,
+    ).select_related('academic_area').distinct().order_by('name', 'code', 'pk')
+
+
+@transaction.atomic
+def create_post(author, student_code, materia, titulo, contenido):
+    course = available_courses(student_code).filter(pk=materia).first()
+    if course is None:
+        raise ValidationError({'materia': 'Selecciona una materia activa de tu malla.'})
+    post = ForumPost.objects.create(author=author, course=course)
+    PostVersion.objects.create(post=post, version_number=1, title=titulo, content=contenido,
+                               action_user=author, audit_status=AuditStatus.CREATED)
+    return visible_post(post.pk)
 
 
 def normalize(text):

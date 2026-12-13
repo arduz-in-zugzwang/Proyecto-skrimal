@@ -9,8 +9,8 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import User
-from apps.catalog.models import AcademicArea, Course
+from apps.accounts.models import User, StudentCode
+from apps.catalog.models import AcademicArea, Course, CurriculumSemester, CurriculumCourse
 from apps.forum.models import AuditStatus, CommentVersion, ForumComment, ForumPost, PostVersion
 
 PASSWORD = 'Clave-demo-del-test!'
@@ -18,6 +18,34 @@ PASSWORD = 'Clave-demo-del-test!'
 
 @skipUnless(settings.JWT_AVAILABLE, 'Requiere Simple JWT y las tablas de blacklist de pruebas.')
 class ForumPostTests(TestCase):
+    def test_creates_post_and_initial_version_with_authenticated_author(self):
+        code = StudentCode.objects.get(code='00201')
+        semester = CurriculumSemester.objects.create(curriculum=code.curriculum, number=1)
+        CurriculumCourse.objects.create(course=self.fisica, semester=semester)
+        response = self.student.post('/api/v1/forum/posts/', {
+            'materia': self.fisica.pk, 'titulo': '  Duda de física  ', 'contenido': '  ¿Cómo se resuelve?  ',
+            'autor': self.beto.pk, 'fecha': '2000-01-01',
+        }, format='json')
+        self.assertEqual(response.status_code, 201)
+        post = ForumPost.objects.get(pk=response.data['id'])
+        self.assertEqual(post.author_id, self.ana.pk)
+        version = post.versions.get()
+        self.assertEqual((version.title, version.content, version.version_number, version.action_user_id),
+                         ('Duda de física', '¿Cómo se resuelve?', 1, self.ana.pk))
+        self.assertEqual(response.data['autor'], self.ana.full_name)
+        self.assertTrue(response.data['fecha'])
+        self.assertEqual(self.titles()[0], 'Duda de física')
+        self.assertEqual(self.student.get('/api/v1/forum/courses/').json()[0]['id'], self.fisica.pk)
+
+    def test_rejects_missing_fields_blank_content_and_outside_curriculum(self):
+        before = (ForumPost.objects.count(), PostVersion.objects.count())
+        for data in ({}, {'materia': self.fisica.pk, 'titulo': 'Título', 'contenido': '   '},
+                     {'materia': self.fisica.pk, 'titulo': 'Título', 'contenido': 'Contenido'}):
+            with self.subTest(data=data):
+                self.assertEqual(self.student.post('/api/v1/forum/posts/', data, format='json').status_code, 400)
+        self.assertEqual((ForumPost.objects.count(), PostVersion.objects.count()), before)
+        self.assertEqual(APIClient().post('/api/v1/forum/posts/', {}, format='json').status_code, 401)
+
     @classmethod
     def setUpTestData(cls):
         call_command('seed_pb_accounts')

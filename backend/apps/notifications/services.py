@@ -3,6 +3,8 @@ from zoneinfo import ZoneInfo
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.academics.absence_rules import EXCEEDED, NEAR, REACHED, absence_limit, absence_status
+from apps.academics.grade_calculations import total_absences
 from apps.academics.models import CourseEnrollment, EnrollmentStatus
 from apps.evaluations.models import AcademicEvent
 
@@ -44,8 +46,45 @@ def upcoming_reminders(student_code):
             .order_by('event_at', 'pk'))
 
 
+ABSENCE_MESSAGES = {
+    NEAR: 'Llevas {total} de {limit} faltas permitidas: te queda 1 antes del límite.',
+    REACHED: 'Llegaste al límite de {limit} faltas permitidas (una por crédito). Una falta más lo supera.',
+    EXCEEDED: ('Llevas {total} faltas y el límite es {limit} (una por crédito). Según el Reglamento Estudiantil, '
+               'superarlo puede quitarte el derecho a rendir el examen final.'),
+}
+
+
+def absence_alerts(student_code):
+    """Alertas de faltas de las materias en curso del código activo.
+
+    Solo informan: se calculan al consultar y no guardan ni cambian notas ni el estado de la materia.
+    """
+    enrollments = (CourseEnrollment.objects
+                   .filter(student_code=student_code, status=EnrollmentStatus.TAKEN,
+                           curriculum_course__semester__curriculum_id=student_code.curriculum_id,
+                           grade__isnull=False)
+                   .select_related('grade', 'curriculum_course__course').order_by('pk'))
+    today = timezone.localdate(timezone=LA_PAZ).isoformat()
+    alerts = []
+    for enrollment in enrollments:
+        course = enrollment.curriculum_course.course
+        total, limit = total_absences(enrollment.grade), absence_limit(course.credits)
+        status = absence_status(total, limit)
+        if status in ABSENCE_MESSAGES:
+            alerts.append({
+                'id': f'faltas-{enrollment.pk}',
+                'tipo': NotificationType.ABSENCE,
+                'titulo': f'Faltas en {course.name}',
+                'mensaje': ABSENCE_MESSAGES[status].format(total=total, limit=limit),
+                'materia': course.name,
+                'fecha': today,
+                'dias': None,
+            })
+    return alerts
+
+
 def student_notifications(student_code):
-    """PB-12: recordatorios (el más cercano primero) y después anuncios (el más nuevo primero)."""
+    """PB-12: alertas de faltas, recordatorios (el más cercano primero) y anuncios (el más nuevo primero)."""
     today = timezone.localdate(timezone=LA_PAZ)
     reminders = [{
         'id': f'recordatorio-{event.pk}',
@@ -65,4 +104,4 @@ def student_notifications(student_code):
         'fecha': timezone.localtime(item.scheduled_at or item.created_at, LA_PAZ).date().isoformat(),
         'dias': None,
     } for item in visible_announcements(student_code)]
-    return reminders + announcements
+    return absence_alerts(student_code) + reminders + announcements

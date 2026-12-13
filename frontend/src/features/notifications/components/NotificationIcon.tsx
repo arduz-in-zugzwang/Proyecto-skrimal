@@ -2,6 +2,11 @@ import type { NotificationKind } from '../../../types/notifications'
 
 /** Íconos del mockup: herramientas para avisos generales, globo para materias y calendario para recordatorios. */
 export function NotificationIcon({ kind }: { kind: NotificationKind }) {
+  if (kind === 'alerta_faltas') {
+    return <svg viewBox="0 0 48 48" aria-hidden="true" className="notification-icon">
+      <path d="M24 4 2 43h44Zm-2.5 14h5l-.8 13h-3.4ZM24 34.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z" fillRule="evenodd" />
+    </svg>
+  }
   if (kind === 'general') {
     return <svg viewBox="0 0 48 48" aria-hidden="true" className="notification-icon">
       <path d="M30 6a9 9 0 0 0-8.6 11.7L7 32.1a4 4 0 0 0 5.7 5.7l14.4-14.4A9 9 0 0 0 39 15.6l-5.3 5.3-6.2-1.3-1.3-6.2L31.5 8A9 9 0 0 0 30 6Z" />

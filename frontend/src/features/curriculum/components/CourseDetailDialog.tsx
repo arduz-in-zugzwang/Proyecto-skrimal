@@ -7,6 +7,7 @@ import { getAreaColor } from '../utils/areaColors'
 import type { BoardCourse } from './CourseCard'
 import { getGradeScenario } from '../services/curriculumApi'
 import { CourseDates } from './CourseDates'
+import { absenceLimit, absenceMessage, absenceStatus } from '../utils/absences'
 
 const partials = ['parcial_1', 'parcial_2', 'examen_final'] as const
 
@@ -80,10 +81,23 @@ function AttemptGrades({ attempt, readOnly }: { attempt: CourseDetail['intentos'
   </>
 }
 
-export function AcademicHistory({ attempts, renderGrades, readOnly }: {
+/** Límite de faltas de la materia (una por crédito) y aviso si te acercas o lo pasas. Solo informa. */
+function AbsenceLimit({ credits, total }: { credits: number; total: number | null }) {
+  const limit = absenceLimit(credits)
+  const status = absenceStatus(total, limit)
+  if (limit === null) return null
+  return <p className={`absence-limit is-${status ?? 'sin-dato'}`} role={status && status !== 'normal' ? 'status' : undefined}>
+    <strong>Límite de faltas: {limit}</strong> <span>(una por crédito)</span>
+    {status && total !== null && <> · {absenceMessage(status, total, limit)}</>}
+  </p>
+}
+
+export function AcademicHistory({ attempts, renderGrades, readOnly, credits }: {
   attempts: CourseDetail['intentos']
   renderGrades?: (attempt: CourseDetail['intentos'][number] | undefined, isLatest: boolean) => ReactNode
   readOnly?: boolean
+  /** Créditos de la materia, para mostrar el límite de faltas. */
+  credits?: number
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const attempt = attempts.find(item => item.id === selectedId) ?? attempts[0]
@@ -112,6 +126,7 @@ export function AcademicHistory({ attempts, renderGrades, readOnly }: {
           </div>
         </div>
       </div>
+      {credits !== undefined && <AbsenceLimit credits={credits} total={grade?.faltas.total ?? null} />}
       {renderGrades ? renderGrades(attempt, attempt.id === attempts[0]?.id) : <AttemptGrades key={attempt.id} attempt={attempt} readOnly={readOnly} />}
     </>}
   </section>
@@ -177,7 +192,7 @@ export function CourseDetailDialog({ course, userId, activeCode, onClose, render
       <button type="button" onClick={() => void query.refetch()}>Reintentar</button>
     </div>}
     {detail && <>
-      {renderSimulation ? renderSimulation(detail) : <AcademicHistory attempts={detail.intentos} readOnly={readOnly} />}
+      {renderSimulation ? renderSimulation(detail) : <AcademicHistory attempts={detail.intentos} readOnly={readOnly} credits={detail.creditos} />}
       <section className="course-information">
         <h3>Información de la materia</h3>
         <p>{detail.descripcion?.trim() || 'Descripción no disponible.'}</p>

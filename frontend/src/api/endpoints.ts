@@ -10,6 +10,7 @@ export const endpoints = {
   csrf: '/auth/csrf/',
   activeGrades: '/academic-records/grades/active/',
   performance: '/academic-records/performance/active/',
+  homeSummary: '/home/summary/',
   notifications: '/notifications/',
   curriculum: '/curriculum/active/',
   officialCurriculumPdf: '/curriculum/official-pdf/',

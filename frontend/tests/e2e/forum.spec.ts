@@ -1,3 +1,4 @@
+import { emptyHome } from '../fixtures/home'
 import { expect, test } from '@playwright/test'
 
 const algoritmica = { id: 4, nombre: 'Algorítmica II', area: 'Ciencia informática' }
@@ -64,6 +65,7 @@ test('muestra el foro, filtra por materia y abre una publicación con sus coment
     { id: 2, contenido: 'De nada', autor: 'Katrina Leigue Mansilla', fecha: '2026-11-26T13:00:00Z', responde_a: 'Andrea Trujillo Antezana' },
   ] } }))
 
+  await page.route('**/home/summary/', route => route.fulfill({ json: emptyHome(context) }))
   await page.goto('/inicio')
   await page.getByRole('link', { name: 'Foro', exact: true }).click()
   const cards = page.locator('.forum-card')

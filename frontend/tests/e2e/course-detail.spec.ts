@@ -1,3 +1,4 @@
+import { emptyHome } from '../fixtures/home'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { CourseDetail, CurriculumCourse } from '../../src/types/curriculum'
 
@@ -56,6 +57,7 @@ async function openBoard(page: Page, onDetail: DetailHandler) {
         : { values: [80, 100, 100], average: 93, possible: true } })
     }
     switch (url.pathname.slice('/api/v1'.length)) {
+      case '/home/summary/': return route.fulfill({ json: emptyHome(contexts[contextIndex]) })
       case '/auth/csrf/': return route.fulfill({ json: { csrfToken: 'demo' } })
       case '/auth/active-code/':
         contextIndex = contexts.findIndex(item => item.codigo === request.postDataJSON().codigo)
@@ -302,7 +304,8 @@ test('cambio de carrera y cierre de sesión aíslan el mismo ID de nodo', async 
   await profile.click()
   await page.getByRole('link', { name: 'Cambiar de carrera' }).click()
   await page.getByRole('button', { name: /Carrera B/ }).click()
-  await page.getByRole('link', { name: 'Ver mi carrera' }).click()
+  await expect(page).toHaveURL(/\/inicio$/)
+  await page.getByRole('link', { name: 'Mi Carrera', exact: true }).click()
   await inspect('Descripción de prueba 10/1')
   await profile.click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
@@ -310,7 +313,8 @@ test('cambio de carrera y cierre de sesión aíslan el mismo ID de nodo', async 
   await page.getByLabel('Código de estudiante').fill(contexts[1].codigo)
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-prueba')
   await page.getByRole('button', { name: 'Acceder' }).click()
-  await page.getByRole('link', { name: 'Ver mi carrera' }).click()
+  await expect(page).toHaveURL(/\/inicio$/)
+  await page.getByRole('link', { name: 'Mi Carrera', exact: true }).click()
   await inspect('Descripción de prueba 20/1')
 })
 
@@ -325,7 +329,8 @@ test('la renovación rechazada cierra el detalle abierto y descarta su selecció
   await page.getByLabel('Código de estudiante').fill(contexts[0].codigo)
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-prueba')
   await page.getByRole('button', { name: 'Acceder' }).click()
-  await page.getByRole('link', { name: 'Ver mi carrera' }).click()
+  await expect(page).toHaveURL(/\/inicio$/)
+  await page.getByRole('link', { name: 'Mi Carrera', exact: true }).click()
   await expect(card(page)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })

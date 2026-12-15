@@ -59,17 +59,22 @@ def _with_last_version(queryset, versions, fields):
     return queryset.filter(last_content__isnull=False).exclude(last_audit_status=AuditStatus.DELETED)
 
 
-def visible_posts(course_name=''):
-    """Publicaciones de todas las materias, de la más reciente a la más antigua."""
+def visible_posts(course_name='', course_ids=None, limit=None):
+    """Publicaciones de todas las materias, de la más reciente a la más antigua.
+
+    ``course_ids`` limita a esas materias y ``limit`` corta el resultado; ambos son
+    opcionales para conservar el contrato de PB-13.
+    """
     posts = _with_last_version(
         ForumPost.objects.select_related('author', 'course__academic_area'),
         PostVersion.objects.filter(post=OuterRef('pk')),
         ('title', 'content'),
     ).order_by('-published_at', '-pk')
+    if course_ids is not None:
+        posts = posts.filter(course_id__in=course_ids)
     search = normalize(course_name)
-    if not search:
-        return list(posts)
-    return [post for post in posts if search in normalize(post.course.name)]
+    result = [post for post in posts if search in normalize(post.course.name)] if search else list(posts)
+    return result[:limit] if limit is not None else result
 
 
 def visible_post(pk):

@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'apps.evaluations',
     'apps.notifications',
     'apps.forum',
+    'apps.home',
     'apps.audit',
 ]
 

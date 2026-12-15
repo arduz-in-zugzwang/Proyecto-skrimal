@@ -74,6 +74,16 @@ def semester_average(enrollments):
     return {**average, 'pendientes': missing}
 
 
+def latest_attempts(enrollments):
+    """Último intento de cada materia curricular, sin alterar el cálculo de PB-10/PB-19."""
+    latest = {}
+    for enrollment in enrollments:
+        previous = latest.get(enrollment.curriculum_course_id)
+        if previous is None or enrollment.attempt_number > previous.attempt_number:
+            latest[enrollment.curriculum_course_id] = enrollment
+    return latest
+
+
 def official_progress(curriculum_id, enrollments):
     """PB-18: una acreditación por materia curricular, incluso en el semestre en curso."""
     catalog = CurriculumCourse.objects.filter(semester__curriculum_id=curriculum_id).values_list(
@@ -134,14 +144,9 @@ def performance(student_code):
 
     # El semestre actual es el último si todavía tiene materias en curso.
     current = semesters.pop() if semesters and semesters[-1]['en_curso'] else None
-    latest = {}
-    for enrollment in enrollments:  # último intento de cada materia
-        previous = latest.get(enrollment.curriculum_course_id)
-        if previous is None or enrollment.attempt_number > previous.attempt_number:
-            latest[enrollment.curriculum_course_id] = enrollment
     return {
         'semestres': semesters,
         'actual': current,
-        'acumulado': weighted_average(latest.values()),
+        'acumulado': weighted_average(latest_attempts(enrollments).values()),
         'progreso': official_progress(student_code.curriculum_id, enrollments),
     }

@@ -1,3 +1,4 @@
+import { emptyHome } from '../fixtures/home'
 import { expect, test } from '@playwright/test'
 
 test('la campana abre las notificaciones con su tipo y contenido', async ({ page }) => {
@@ -16,6 +17,7 @@ test('la campana abre las notificaciones con su tipo y contenido', async ({ page
       materia: null, fecha: '2026-12-10', dias: null },
   ] }))
 
+  await page.route('**/home/summary/', route => route.fulfill({ json: emptyHome(context) }))
   await page.goto('/inicio')
   await page.getByRole('link', { name: 'Notificaciones' }).click()
   await expect(page).toHaveURL(/\/notificaciones$/)

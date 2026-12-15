@@ -124,13 +124,16 @@ def visible_posts_queryset():
     ).order_by('-published_at', '-pk')
 
 
-def visible_posts(course_name=''):
-    """Publicaciones de todas las materias, de la más reciente a la más antigua."""
+def visible_posts(course_name='', course_ids=None, limit=None):
+    """Publicaciones recientes con filtros opcionales compatibles con PB-13."""
     posts = visible_posts_queryset()
+    if course_ids is not None:
+        posts = posts.filter(course_id__in=course_ids)
     search = normalize(course_name)
-    if not search:
-        return list(posts)
-    return [post for post in posts if search in normalize(post.course.name)]
+    result = [post for post in posts if search in normalize(post.course.name)] if search else list(posts)
+    return result[:limit] if limit is not None else result
+
+
 
 
 def visible_post(pk):

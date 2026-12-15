@@ -18,13 +18,18 @@ STUDENTS = (
     ('00007005', '', 'Cuenta deshabilitada', (('00501', 1),)),
     ('00007006', '2B', 'Código inactivo', (('00601', 1), ('00602', 2))),
 )
-PLAN_NAMES = {1: 'Sistemas', 2: 'Inteligencia Artificial', 3: 'Electrónica'}
+PLAN_NAMES = {1: 'Sistemas', 2: 'Inteligencia Artificial', 3: 'Electr\u00f3nica'}
 PLAN_PDFS = {
     1: 'Cartilla Ingeniería de Sistemas Computacionales 2025.pdf',
     2: 'Cartilla Ingeniería de Inteligencia Artificial 2025.pdf',
     3: 'Cartilla Ingeniería Electromecánica 2025.pdf',
 }
 PLAN_VERSION = 1
+CAREER_NAMES = {
+    1: 'Plan demo \u00b7 Sistemas',
+    2: 'Plan demo \u00b7 IA',
+    3: 'Plan demo \u00b7 Electr\u00f3nica',
+}
 
 
 def prepare_plans():
@@ -37,8 +42,8 @@ def prepare_plans():
     inserted = False
     # Detecta los planes demo duplicados antes de crear cualquier fila.
     for plan_id, name in PLAN_NAMES.items():
-        career_name = f'Demo PB · {name}'
-        plan_name = f'Plan demo · {name}'
+        career_name = CAREER_NAMES[plan_id]
+        plan_name = f'Plan demo \u00b7 {name}'
         duplicate = Curriculum.objects.filter(version=PLAN_VERSION).filter(
             Q(career__name=career_name) | Q(name=plan_name),
         ).exclude(pk=plan_id).first()
@@ -46,8 +51,8 @@ def prepare_plans():
             raise CommandError(f'La malla {plan_name} ya existe con otro ID. Carga cancelada.')
 
     for plan_id, name in PLAN_NAMES.items():
-        career_name = f'Demo PB · {name}'
-        plan_name = f'Plan demo · {name}'
+        career_name = CAREER_NAMES[plan_id]
+        plan_name = f'Plan demo \u00b7 {name}'
         pdf_path = f'mallas/{PLAN_PDFS[plan_id]}'
         plan = Curriculum.objects.select_related('career').filter(pk=plan_id).first()
         if plan is None:
@@ -56,14 +61,17 @@ def prepare_plans():
                 pk=plan_id, career=career, name=plan_name, pdf=pdf_path, version=PLAN_VERSION,
             )
             inserted = True
-        elif (plan.career.name, plan.name, plan.version) != (career_name, plan_name, PLAN_VERSION):
+        elif plan.version != PLAN_VERSION:
             raise CommandError(
-                f'El ID de malla {plan_id} requiere {career_name}, {plan_name}, '
-                f'versión {PLAN_VERSION}. Carga cancelada.'
+                f"La malla con ID {plan_id} debe tener version {PLAN_VERSION}; "
+                f"version actual: {plan.version}. Carga cancelada."
             )
-        elif plan.pdf != pdf_path:
-            plan.pdf = pdf_path
-            plan.save(update_fields=('pdf',))
+        elif plan.career.name != career_name:
+            conflicting_career = Career.objects.filter(name=career_name).exclude(pk=plan.career_id).first()
+            if conflicting_career is not None:
+                raise CommandError(f"Ya existe la carrera {career_name} con otro ID. Carga cancelada.")
+            plan.career.name = career_name
+            plan.career.save(update_fields=('name',))
         plans[plan_id] = plan
 
     if inserted and connection.vendor == 'postgresql':

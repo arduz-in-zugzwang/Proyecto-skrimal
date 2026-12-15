@@ -19,6 +19,14 @@ class ForumPost(models.Model):
         db_column='id_usuario',
         related_name='forum_posts',
     )
+    origin_student_code = models.ForeignKey(
+        'accounts.StudentCode',
+        null=True,
+        blank=True,
+        on_delete=models.RESTRICT,
+        db_column='id_codigo_origen',
+        related_name='origin_forum_posts',
+    )
     course = models.ForeignKey(
         'catalog.Course',
         on_delete=models.RESTRICT,

@@ -3,18 +3,28 @@ import unicodedata
 
 from django.db.models import OuterRef, Subquery
 from django.db import transaction
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.catalog.models import Course
 
 from .models import AuditStatus, CommentVersion, ForumComment, ForumPost, PostVersion
+from .serializers import EditPostSerializer
 from django.http import Http404
+
+
+def _lock_visible_post(posts, unavailable='La publicación no está disponible.'):
+    post = posts.select_for_update().first()
+    if post is None:
+        raise Http404(unavailable)
+    # Una consulta posterior al bloqueo ve la versión confirmada por el escritor anterior.
+    latest = post.versions.order_by('-version_number').first()
+    if latest is None or latest.audit_status == AuditStatus.DELETED:
+        raise Http404(unavailable)
+    return post, latest
 
 
 @transaction.atomic
 def create_comment(author, post_id, contenido, parent=None):
-    post = visible_post(post_id)
-    if post is None:
-        raise Http404('La publicación no existe o fue eliminada.')
+    post, _ = _lock_visible_post(ForumPost.objects.filter(pk=post_id), 'La publicación no existe o fue eliminada.')
     parent_comment = None
     if parent is not None:
         parent_comment = visible_comments(post).filter(pk=parent).first()
@@ -32,15 +42,62 @@ def available_courses(student_code):
     ).select_related('academic_area').distinct().order_by('name', 'code', 'pk')
 
 
-@transaction.atomic
-def create_post(author, student_code, materia, titulo, contenido):
+def _ensure_code_owner(author, student_code):
+    if student_code.user_id != author.pk:
+        raise PermissionDenied('El código académico no pertenece a la cuenta.')
+
+
+def _available_course(student_code, materia):
     course = available_courses(student_code).filter(pk=materia).first()
     if course is None:
         raise ValidationError({'materia': 'Selecciona una materia activa de tu malla.'})
-    post = ForumPost.objects.create(author=author, course=course)
+    return course
+
+
+@transaction.atomic
+def create_post(author, student_code, materia, titulo, contenido):
+    _ensure_code_owner(author, student_code)
+    course = _available_course(student_code, materia)
+    post = ForumPost.objects.create(author=author, origin_student_code=student_code, course=course)
     PostVersion.objects.create(post=post, version_number=1, title=titulo, content=contenido,
                                action_user=author, audit_status=AuditStatus.CREATED)
     return visible_post(post.pk)
+
+
+@transaction.atomic
+def edit_post(author, student_code, post_id, data):
+    _ensure_code_owner(author, student_code)
+    post, latest = _lock_visible_post(ForumPost.objects.filter(
+        pk=post_id, author=author, origin_student_code=student_code,
+    ))
+
+    form = EditPostSerializer(data=data, partial=True)
+    form.is_valid(raise_exception=True)
+    changes = form.validated_data
+    title = changes.get('titulo', latest.title)
+    content = changes.get('contenido', latest.content)
+    course_id = changes.get('materia', post.course_id)
+    if course_id != post.course_id:
+        post.course = _available_course(student_code, course_id)
+        post.save(update_fields=['course'])
+    elif title == latest.title and content == latest.content:
+        return visible_post(post.pk)
+
+    PostVersion.objects.create(post=post, version_number=latest.version_number + 1,
+                               title=title, content=content, audit_status=AuditStatus.MODIFIED,
+                               action_user=author)
+    return visible_post(post.pk)
+
+
+@transaction.atomic
+def delete_post(author, student_code, post_id):
+    _ensure_code_owner(author, student_code)
+    post, latest = _lock_visible_post(ForumPost.objects.filter(
+        pk=post_id, author=author, origin_student_code=student_code,
+    ))
+    PostVersion.objects.create(post=post, version_number=latest.version_number + 1,
+                               title=latest.title, content=latest.content,
+                               audit_status=AuditStatus.DELETED, action_user=author)
 
 
 def normalize(text):
@@ -59,13 +116,17 @@ def _with_last_version(queryset, versions, fields):
     return queryset.filter(last_content__isnull=False).exclude(last_audit_status=AuditStatus.DELETED)
 
 
-def visible_posts(course_name=''):
-    """Publicaciones de todas las materias, de la más reciente a la más antigua."""
-    posts = _with_last_version(
+def visible_posts_queryset():
+    return _with_last_version(
         ForumPost.objects.select_related('author', 'course__academic_area'),
         PostVersion.objects.filter(post=OuterRef('pk')),
         ('title', 'content'),
     ).order_by('-published_at', '-pk')
+
+
+def visible_posts(course_name=''):
+    """Publicaciones de todas las materias, de la más reciente a la más antigua."""
+    posts = visible_posts_queryset()
     search = normalize(course_name)
     if not search:
         return list(posts)
@@ -73,11 +134,7 @@ def visible_posts(course_name=''):
 
 
 def visible_post(pk):
-    return next(iter(_with_last_version(
-        ForumPost.objects.filter(pk=pk).select_related('author', 'course__academic_area'),
-        PostVersion.objects.filter(post=OuterRef('pk')),
-        ('title', 'content'),
-    )), None)
+    return visible_posts_queryset().filter(pk=pk).first()
 
 
 def visible_comments(post):

@@ -15,6 +15,7 @@ from apps.catalog.models import AcademicArea, Course, CurriculumSemester, Curric
 from apps.forum.models import AuditStatus, CommentVersion, ForumComment, ForumPost, PostVersion
 
 PASSWORD = 'Clave-demo-del-test!'
+MINE_URL = '/api/v1/forum/posts/mine/'
 
 
 @skipUnless(settings.JWT_AVAILABLE, 'Requiere Simple JWT y las tablas de blacklist de pruebas.')
@@ -95,7 +96,18 @@ class ForumPostTests(TestCase):
                          ('Duda de física', '¿Cómo se resuelve?', 1, self.ana.pk))
         self.assertEqual(response.data['autor'], self.ana.full_name)
         self.assertTrue(response.data['fecha'])
+        self.assertEqual(post.origin_student_code_id, code.pk)
         self.assertEqual(self.titles()[0], 'Duda de física')
+        attempted = self.student.post('/api/v1/forum/posts/', {
+            'materia': self.fisica.pk, 'titulo': 'Intento de origen ajeno', 'contenido': 'Contenido suficiente.',
+            'origin_student_code': self.ana_other_code.pk,
+        }, format='json')
+        self.assertEqual(attempted.status_code, 201)
+        self.assertEqual(ForumPost.objects.get(pk=attempted.data['id']).origin_student_code_id, code.pk)
+        from rest_framework.exceptions import PermissionDenied
+        from apps.forum.services import create_post
+        with self.assertRaises(PermissionDenied):
+            create_post(self.ana, self.beto_code, self.fisica.pk, 'Título ajeno', 'Contenido suficiente.')
         self.assertEqual(self.student.get('/api/v1/forum/courses/').json()[0]['id'], self.fisica.pk)
 
     def test_rejects_missing_fields_blank_content_and_outside_curriculum(self):
@@ -114,15 +126,22 @@ class ForumPostTests(TestCase):
         cls.ana.set_password(PASSWORD)
         cls.ana.save(update_fields=['password'])
         cls.beto = User.objects.get(ci='00007003')
+        cls.ana_code = StudentCode.objects.get(code='00201')
+        cls.ana_other_code = StudentCode.objects.get(code='00202')
+        cls.beto_code = StudentCode.objects.get(code='00301')
         area = AcademicArea.objects.create(name='Ciencia informática')
         cls.algoritmica = Course.objects.create(academic_area=area, code='SIS-210', name='Algorítmica II', credits=5)
         cls.fisica = Course.objects.create(academic_area=area, code='FIS-101', name='Física I', credits=5)
 
         now = timezone.now()
-        cls.old = cls.post(cls.beto, cls.algoritmica, 'Apuntes viejos', now - timedelta(days=3))
-        cls.new = cls.post(cls.ana, cls.fisica, 'Ejercicios de física', now - timedelta(days=1))
-        cls.newest = cls.post(cls.beto, cls.algoritmica, 'Apuntes para el parcial 2', now)
-        deleted = cls.post(cls.ana, cls.algoritmica, 'Publicación borrada', now)
+        cls.old = cls.post(cls.beto, cls.algoritmica, 'Apuntes viejos', now - timedelta(days=3),
+                           student_code=cls.beto_code)
+        cls.new = cls.post(cls.ana, cls.fisica, 'Ejercicios de física', now - timedelta(days=1),
+                           student_code=cls.ana_code)
+        cls.newest = cls.post(cls.beto, cls.algoritmica, 'Apuntes para el parcial 2', now,
+                              student_code=cls.beto_code)
+        deleted = cls.post(cls.ana, cls.algoritmica, 'Publicación borrada', now,
+                           student_code=cls.ana_code)
         PostVersion.objects.create(post=deleted, version_number=2, content='x', action_user=cls.ana,
                                    audit_status=AuditStatus.DELETED)
 
@@ -133,8 +152,8 @@ class ForumPostTests(TestCase):
                                       audit_status=AuditStatus.DELETED)
 
     @staticmethod
-    def post(author, course, title, when):
-        post = ForumPost.objects.create(author=author, course=course)
+    def post(author, course, title, when, student_code=None):
+        post = ForumPost.objects.create(author=author, course=course, origin_student_code=student_code)
         ForumPost.objects.filter(pk=post.pk).update(published_at=when)
         PostVersion.objects.create(post=post, title=title, content=f'Contenido completo de «{title}».',
                                    action_user=author)
@@ -177,3 +196,115 @@ class ForumPostTests(TestCase):
         deleted = ForumPost.objects.exclude(pk__in=[self.old.pk, self.new.pk, self.newest.pk]).get()
         self.assertEqual(self.student.get(f'/api/v1/forum/posts/{deleted.pk}/').status_code, 404)
         self.assertEqual(APIClient().get('/api/v1/forum/posts/').status_code, 401)
+
+    def test_mine_returns_only_visible_posts_for_active_code_in_publication_order(self):
+        self.beto.full_name = self.ana.full_name
+        self.beto.save(update_fields=['full_name'])
+        ForumPost.objects.create(author=self.ana, course=self.fisica)  # Sin versión ni origen
+        self.new.refresh_from_db()
+        tied = self.post(self.ana, self.algoritmica, 'Apuntes de clase', self.new.published_at,
+                         student_code=self.ana_code)
+        older = self.post(self.ana, self.fisica, 'Apuntes anteriores', self.new.published_at - timedelta(days=1),
+                          student_code=self.ana_code)
+        other_context = self.post(self.ana, self.fisica, 'Publicación de IA', self.new.published_at,
+                                  student_code=self.ana_other_code)
+        PostVersion.objects.create(post=tied, version_number=2, title='Apuntes revisados',
+                                   content='Contenido de la última versión', action_user=self.ana,
+                                   audit_status=AuditStatus.MODIFIED)
+
+        response = self.student.get(MINE_URL, {'user_id': self.beto.pk, 'autor': self.beto.pk,
+                                               'codigo': self.ana_other_code.code})
+        self.assertEqual(response.status_code, 200)
+        posts = response.json()
+        self.assertEqual([post['id'] for post in posts], [tied.pk, self.new.pk, older.pk])
+        self.assertNotIn(other_context.pk, [post['id'] for post in posts])
+        self.assertEqual(posts[0]['titulo'], 'Apuntes revisados')
+        self.assertEqual(posts[0]['contenido'], 'Contenido de la última versión')
+        general = self.student.get('/api/v1/forum/posts/').json()
+        self.assertEqual(posts[0], next(post for post in general if post['id'] == tied.pk))
+        self.assertIn(other_context.pk, [post['id'] for post in general])
+
+    def test_mine_separates_shared_course_by_active_code(self):
+        first_code = StudentCode.objects.get(code='00201')
+        second_code = StudentCode.objects.get(code='00202')
+        for code in (first_code, second_code):
+            semester = CurriculumSemester.objects.create(curriculum=code.curriculum, number=1)
+            CurriculumCourse.objects.create(course=self.fisica, semester=semester)
+
+        first = APIClient()
+        first_login = first.post('/api/v1/auth/extension/login/', {'codigo': first_code.code, 'password': PASSWORD},
+                                 format='json')
+        first.credentials(HTTP_AUTHORIZATION='Bearer ' + first_login.data['access'])
+        first_post = first.post('/api/v1/forum/posts/', {
+            'materia': self.fisica.pk, 'titulo': 'Publicación de Sistemas', 'contenido': 'Contenido compartido.',
+        }, format='json')
+        self.assertEqual(first_post.status_code, 201)
+
+        second = APIClient()
+        second_login = second.post('/api/v1/auth/extension/login/', {'codigo': second_code.code, 'password': PASSWORD},
+                                   format='json')
+        second.credentials(HTTP_AUTHORIZATION='Bearer ' + second_login.data['access'])
+        second_post = second.post('/api/v1/forum/posts/', {
+            'materia': self.fisica.pk, 'titulo': 'Publicación de IA', 'contenido': 'Contenido compartido.',
+        }, format='json')
+        self.assertEqual(second_post.status_code, 201)
+
+        first_ids = [post['id'] for post in first.get(MINE_URL).json()]
+        second_ids = [post['id'] for post in second.get(MINE_URL).json()]
+        self.assertEqual(set(first_ids), {self.new.pk, first_post.data['id']})
+        self.assertEqual(second_ids, [second_post.data['id']])
+        general_ids = [post['id'] for post in first.get('/api/v1/forum/posts/').json()]
+        self.assertIn(first_post.data['id'], general_ids)
+        self.assertIn(second_post.data['id'], general_ids)
+
+    def test_mine_excludes_legacy_posts_without_origin(self):
+        legacy = self.post(self.ana, self.fisica, 'Publicación histórica', timezone.now())
+        ids = [post['id'] for post in self.student.get(MINE_URL).json()]
+        self.assertNotIn(legacy.pk, ids)
+        self.assertEqual(self.student.get(f'/api/v1/forum/posts/{legacy.pk}/').status_code, 200)
+        self.assertIn(legacy.pk, [post['id'] for post in self.student.get('/api/v1/forum/posts/').json()])
+
+    def test_mine_is_empty_for_account_without_posts(self):
+        code = StudentCode.objects.select_related('user').get(code='00101')
+        code.user.set_password(PASSWORD)
+        code.user.save(update_fields=['password'])
+        client = APIClient()
+        login = client.post('/api/v1/auth/extension/login/', {'codigo': code.code, 'password': PASSWORD},
+                            format='json')
+        self.assertEqual(login.status_code, 200)
+        client.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
+        response = client.get(MINE_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [])
+
+    def test_mine_is_scoped_to_active_code_and_rejects_revoked_access(self):
+        first_code = StudentCode.objects.get(code='00201')
+        second_code = StudentCode.objects.get(code='00202')
+        semester = CurriculumSemester.objects.create(curriculum=first_code.curriculum, number=1)
+        CurriculumCourse.objects.create(course=self.fisica, semester=semester)
+        second_post = self.post(self.ana, self.fisica, 'Publicación de IA', timezone.now(),
+                                student_code=second_code)
+        web = APIClient(enforce_csrf_checks=True)
+        csrf = web.get('/api/v1/auth/csrf/').json()['csrfToken']
+        login = web.post('/api/v1/auth/login/', {'codigo': first_code.code, 'password': PASSWORD},
+                         format='json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(login.status_code, 200)
+        web.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
+        before = web.get(MINE_URL)
+        self.assertEqual(before.status_code, 200)
+        self.assertEqual([post['id'] for post in before.json()], [self.new.pk])
+
+        csrf = web.get('/api/v1/auth/csrf/').json()['csrfToken']
+        switched = web.post('/api/v1/auth/active-code/', {'codigo': '00202'}, format='json', HTTP_X_CSRFTOKEN=csrf)
+        self.assertEqual(switched.status_code, 200)
+        self.assertEqual(switched.data['contexto']['codigo'], '00202')
+        self.assertEqual(web.get(MINE_URL).status_code, 401)
+        web.credentials(HTTP_AUTHORIZATION='Bearer ' + switched.data['access'])
+        after = web.get(MINE_URL)
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual([post['id'] for post in after.json()], [second_post.pk])
+
+    def test_mine_requires_authentication_and_an_active_code(self):
+        self.assertEqual(APIClient().get(MINE_URL).status_code, 401)
+        StudentCode.objects.filter(code='00201').update(is_active=False)
+        self.assertEqual(self.student.get(MINE_URL).status_code, 401)

@@ -25,6 +25,7 @@ export function MainLayout() {
     </header>
     {open && <nav className="profile-menu" aria-label="Perfil">
       <Link to="/perfil/carreras" onClick={() => setOpen(false)}>Cambiar de carrera</Link>
+      <Link to="/perfil/mis-publicaciones" onClick={() => setOpen(false)}>Mis publicaciones</Link>
       <button disabled={busy} onClick={async () => {
         setBusy(true)
         try { await logout(); navigate('/acceso', { replace: true }) }

@@ -19,8 +19,8 @@ test('crea una publicación, valida campos y permite volver o cancelar', async (
   const created: typeof posts = []
   await page.route('**/api/v1/forum/posts/', route => {
     if (route.request().method() === 'POST') {
-      expect(route.request().postDataJSON()).toEqual({ materia: 7, titulo: 'Duda', contenido: 'Mi pregunta' })
-      created.push({ id: 90, titulo: 'Duda', contenido: 'Mi pregunta', materia: fisica, autor: 'Demo', fecha: '2026-12-12T15:00:00Z' })
+      expect(route.request().postDataJSON()).toEqual({ materia: 7, titulo: 'Duda de ejemplo', contenido: 'Mi pregunta' })
+      created.push({ id: 90, titulo: 'Duda de ejemplo', contenido: 'Mi pregunta', materia: fisica, autor: 'Demo', fecha: '2026-12-12T15:00:00Z' })
       return route.fulfill({ status: 201, json: created[0] })
     }
     return route.fulfill({ json: created })
@@ -35,14 +35,14 @@ test('crea una publicación, valida campos y permite volver o cancelar', async (
   const publish = page.getByRole('button', { name: 'Publicar', exact: true })
   await expect(publish).toBeDisabled()
   await page.getByLabel('Materia *').selectOption('7')
-  await page.getByLabel('Título *').fill('Duda')
+  await page.getByLabel('Título *').fill('Duda de ejemplo')
   await page.getByLabel('Contenido *').fill('   ')
   await expect(publish).toBeDisabled()
   await page.getByLabel('Contenido *').fill('Mi pregunta')
   await publish.click()
   await expect(page).toHaveURL(/\/foro$/)
   await expect(page.getByRole('status')).toContainText('Publicación creada correctamente.')
-  await expect(page.locator('.forum-card')).toContainText('Duda')
+  await expect(page.locator('.forum-card')).toContainText('Duda de ejemplo')
   await expect(page.locator('.forum-card')).toContainText('Física I')
 })
 

@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils.crypto import get_random_string
 
 from apps.accounts.identifiers import canonical_ci
@@ -18,6 +19,11 @@ STUDENTS = (
     ('00007006', '2B', 'Código inactivo', (('00601', 1), ('00602', 2))),
 )
 PLAN_NAMES = {1: 'Sistemas', 2: 'Inteligencia Artificial', 3: 'Electrónica'}
+PLAN_PDFS = {
+    1: 'Cartilla Ingeniería de Sistemas Computacionales 2025.pdf',
+    2: 'Cartilla Ingeniería de Inteligencia Artificial 2025.pdf',
+    3: 'Cartilla Ingeniería Electromecánica 2025.pdf',
+}
 PLAN_VERSION = 1
 
 
@@ -29,16 +35,25 @@ def prepare_plans():
 
     plans = {}
     inserted = False
+    # Detecta los planes demo duplicados antes de crear cualquier fila.
     for plan_id, name in PLAN_NAMES.items():
         career_name = f'Demo PB · {name}'
         plan_name = f'Plan demo · {name}'
+        duplicate = Curriculum.objects.filter(version=PLAN_VERSION).filter(
+            Q(career__name=career_name) | Q(name=plan_name),
+        ).exclude(pk=plan_id).first()
+        if duplicate is not None:
+            raise CommandError(f'La malla {plan_name} ya existe con otro ID. Carga cancelada.')
+
+    for plan_id, name in PLAN_NAMES.items():
+        career_name = f'Demo PB · {name}'
+        plan_name = f'Plan demo · {name}'
+        pdf_path = f'mallas/{PLAN_PDFS[plan_id]}'
         plan = Curriculum.objects.select_related('career').filter(pk=plan_id).first()
         if plan is None:
             career, _ = Career.objects.get_or_create(name=career_name)
-            if Curriculum.objects.filter(career=career, version=PLAN_VERSION).exists():
-                raise CommandError(f'La malla {plan_name} ya existe con otro ID. Carga cancelada.')
             plan = Curriculum.objects.create(
-                pk=plan_id, career=career, name=plan_name, version=PLAN_VERSION,
+                pk=plan_id, career=career, name=plan_name, pdf=pdf_path, version=PLAN_VERSION,
             )
             inserted = True
         elif (plan.career.name, plan.name, plan.version) != (career_name, plan_name, PLAN_VERSION):
@@ -46,6 +61,9 @@ def prepare_plans():
                 f'El ID de malla {plan_id} requiere {career_name}, {plan_name}, '
                 f'versión {PLAN_VERSION}. Carga cancelada.'
             )
+        elif plan.pdf != pdf_path:
+            plan.pdf = pdf_path
+            plan.save(update_fields=('pdf',))
         plans[plan_id] = plan
 
     if inserted and connection.vendor == 'postgresql':

@@ -17,7 +17,11 @@ STUDENTS = (
     ('00007005', '', 'Cuenta deshabilitada', (('00501', 1),)),
     ('00007006', '2B', 'Código inactivo', (('00601', 1), ('00602', 2))),
 )
-PLAN_NAMES = {1: 'Sistemas', 2: 'Inteligencia Artificial', 3: 'Electrónica'}
+PLAN_CAREERS = {
+    1: ('Demo PB · Sistemas', 'Cartilla Ingeniería de Sistemas Computacionales 2025.pdf'),
+    2: ('DEMO PB · IA', 'Cartilla Ingeniería de Inteligencia Artificial 2025.pdf'),
+    3: ('Demo PB · Electrónica', 'Cartilla Ingeniería Electromecánica 2025.pdf'),
+}
 PLAN_VERSION = 1
 
 
@@ -29,23 +33,28 @@ def prepare_plans():
 
     plans = {}
     inserted = False
-    for plan_id, name in PLAN_NAMES.items():
-        career_name = f'Demo PB · {name}'
-        plan_name = f'Plan demo · {name}'
+    for plan_id, (career_name, pdf_name) in PLAN_CAREERS.items():
+        plan_name = f'{plan_id} - {career_name}'
+        pdf_path = f'mallas/{pdf_name}'
         plan = Curriculum.objects.select_related('career').filter(pk=plan_id).first()
         if plan is None:
             career, _ = Career.objects.get_or_create(name=career_name)
             if Curriculum.objects.filter(career=career, version=PLAN_VERSION).exists():
                 raise CommandError(f'La malla {plan_name} ya existe con otro ID. Carga cancelada.')
             plan = Curriculum.objects.create(
-                pk=plan_id, career=career, name=plan_name, version=PLAN_VERSION,
+                pk=plan_id, career=career, name=plan_name, pdf=pdf_path, version=PLAN_VERSION,
             )
             inserted = True
-        elif (plan.career.name, plan.name, plan.version) != (career_name, plan_name, PLAN_VERSION):
+        elif (plan.career.name, plan.version) != (career_name, PLAN_VERSION):
             raise CommandError(
-                f'El ID de malla {plan_id} requiere {career_name}, {plan_name}, '
+                f'El ID de malla {plan_id} requiere la carrera {career_name} '
                 f'versión {PLAN_VERSION}. Carga cancelada.'
             )
+        else:
+            # Vincula el plan y su cartilla mediante la carrera relacionada por id_carrera.
+            plan.name = plan_name
+            plan.pdf = pdf_path
+            plan.save(update_fields=('name', 'pdf'))
         plans[plan_id] = plan
 
     if inserted and connection.vendor == 'postgresql':

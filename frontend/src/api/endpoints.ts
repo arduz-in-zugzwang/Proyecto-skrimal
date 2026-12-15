@@ -12,6 +12,7 @@ export const endpoints = {
   performance: '/academic-records/performance/active/',
   notifications: '/notifications/',
   curriculum: '/curriculum/active/',
+  officialCurriculumPdf: '/curriculum/official-pdf/',
   forumPosts: '/forum/posts/',
   curriculumCourse: (nodeId: number) => `/curriculum/active/courses/${nodeId}/`,
 } as const

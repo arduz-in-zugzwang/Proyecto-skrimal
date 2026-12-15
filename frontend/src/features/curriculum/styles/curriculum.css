@@ -43,6 +43,7 @@
   font-weight: 500;
   text-transform: none;
 }
+.curriculum-page .curriculum-toolbar > button { justify-self: start; cursor: pointer; }
 
 .curriculum-page a.curriculum-future-action {
   display: inline-flex;
@@ -53,6 +54,74 @@
 .curriculum-page .curriculum-future-action:disabled {
   opacity: .72;
   cursor: not-allowed;
+}
+.curriculum-pdf-overlay[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: min(96vw, 1600px);
+  height: 94dvh;
+  margin: auto;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  overflow: hidden;
+  border-radius: .7rem;
+  background: #fff;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / .4);
+}
+.curriculum-pdf-overlay::backdrop {
+  background: rgb(13 20 27 / .68);
+}
+.curriculum-pdf-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0;
+  background: #fff;
+}
+.curriculum-pdf-header {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  min-height: 3.6rem;
+  padding: .45rem .7rem .45rem 1rem;
+  border-bottom: 1px solid #d5d9dc;
+}
+.curriculum-pdf-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1rem;
+}
+.curriculum-pdf-close {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #9ca3aa;
+  border-radius: .45rem;
+  background: #fff;
+  color: #20262c;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.curriculum-pdf-dialog iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .curriculum-pdf-overlay[open] { width: 98vw; height: 96dvh; }
+  .curriculum-pdf-header { flex-wrap: wrap; }
+  .curriculum-pdf-header h2 { flex-basis: 100%; }
 }
 
 .curriculum-page .curriculum-zoom-toolbar {

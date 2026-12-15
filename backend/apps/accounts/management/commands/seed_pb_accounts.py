@@ -56,14 +56,11 @@ def prepare_plans():
                 pk=plan_id, career=career, name=plan_name, pdf=pdf_path, version=PLAN_VERSION,
             )
             inserted = True
-        elif (plan.career.name, plan.name, plan.version) != (career_name, plan_name, PLAN_VERSION):
+        elif plan.version != PLAN_VERSION:
             raise CommandError(
                 f'El ID de malla {plan_id} requiere {career_name}, {plan_name}, '
                 f'versión {PLAN_VERSION}. Carga cancelada.'
             )
-        elif plan.pdf != pdf_path:
-            plan.pdf = pdf_path
-            plan.save(update_fields=('pdf',))
         plans[plan_id] = plan
 
     if inserted and connection.vendor == 'postgresql':

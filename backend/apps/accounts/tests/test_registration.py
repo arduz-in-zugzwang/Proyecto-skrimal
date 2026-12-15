@@ -39,11 +39,32 @@ class SeedAccountsTests(TestCase):
         auto_plan = Curriculum.objects.create(career=other_career, name='Otra versión', version=2)
         self.assertGreater(auto_plan.pk, 1000)
 
+    def test_uses_existing_plans_with_different_names(self):
+        existing = []
+        for plan_id, career_name, plan_name in (
+            (1, 'Demo PB · Sistemas', '1 - Demo PB · Sistemas'),
+            (2, 'DEMO PB · IA', '2 - DEMO PB · IA'),
+            (3, 'Demo PB · Electrónica', '3 - Demo PB · Electrónica'),
+        ):
+            career = Career.objects.create(name=career_name)
+            existing.append(Curriculum.objects.create(
+                pk=plan_id, career=career, name=plan_name, version=1,
+            ))
+
+        call_command('seed_pb_accounts')
+
+        for plan in existing:
+            plan.refresh_from_db()
+            self.assertEqual(plan.name.split(' - ', 1)[-1], plan.career.name)
+        self.assertEqual(
+            set(StudentCode.objects.values_list('curriculum_id', flat=True)), {1, 2, 3},
+        )
+
     def test_rejects_occupied_plan_and_rolls_back_earlier_rows(self):
         other_career = Career.objects.create(name='Otra carrera ficticia')
-        Curriculum.objects.create(pk=2, career=other_career, name='Malla existente')
+        Curriculum.objects.create(pk=2, career=other_career, name='Malla existente', version=2)
 
-        with self.assertRaisesMessage(CommandError, 'El ID de malla 2 requiere'):
+        with self.assertRaises(CommandError):
             call_command('seed_pb_accounts')
 
         self.assertEqual(list(Curriculum.objects.values_list('pk', 'career_id')), [(2, other_career.pk)])

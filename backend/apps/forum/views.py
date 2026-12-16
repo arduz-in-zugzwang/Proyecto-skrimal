@@ -6,7 +6,8 @@ from rest_framework.permissions import IsAuthenticated
 
 from .serializers import PostDetailSerializer, PostSerializer, CreatePostSerializer, CourseSerializer
 from .services import visible_comments, visible_post, visible_posts, create_post, available_courses
-from .services import create_comment
+from .services import create_comment, visible_posts_queryset
+from .services import delete_post, edit_post
 from .serializers import CreateCommentSerializer, CommentSerializer
 
 
@@ -51,6 +52,17 @@ class ForumPostListView(APIView):
         return Response(PostSerializer(post).data, status=201)
 
 
+class MyForumPostListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        posts = visible_posts_queryset().filter(
+            author=request.user,
+            origin_student_code=active_code(request),
+        )
+        return Response(PostSerializer(posts, many=True).data)
+
+
 class ForumPostDetailView(APIView):
     """GET /api/v1/forum/posts/<id>/: contenido completo y comentarios."""
 
@@ -62,3 +74,11 @@ class ForumPostDetailView(APIView):
         if request.query_params.get('mis_comentarios') == '1':
             comments = comments.filter(author=request.user)
         return Response(PostDetailSerializer(post, context={'comments': comments}).data)
+
+    def patch(self, request, pk):
+        post = edit_post(request.user, active_code(request), pk, request.data)
+        return Response(PostSerializer(post).data)
+
+    def delete(self, request, pk):
+        delete_post(request.user, active_code(request), pk)
+        return Response(status=204)

@@ -24,10 +24,21 @@ def materia(codigo, nombre):
         code=codigo, defaults={'name': nombre, 'credits': 4, 'academic_area': area})[0]
 
 
+def codigo_origen(autor):
+    codigo = autor.student_codes.filter(is_active=True).order_by('code').first()
+    if codigo is None:
+        raise SystemExit(f'El usuario {autor.ci} no tiene un código académico activo.')
+    return codigo
+
+
 def publicar(autor, curso, titulo, texto, dias_atras):
     if PostVersion.objects.filter(title=titulo).exists():
-        return PostVersion.objects.filter(title=titulo).first().post
-    post = ForumPost.objects.create(author=autor, course=curso)
+        post = PostVersion.objects.filter(title=titulo).first().post
+        if post.origin_student_code_id is None:
+            post.origin_student_code = codigo_origen(post.author)
+            post.save(update_fields=['origin_student_code'])
+        return post
+    post = ForumPost.objects.create(author=autor, course=curso, origin_student_code=codigo_origen(autor))
     ForumPost.objects.filter(pk=post.pk).update(published_at=timezone.now() - timedelta(days=dias_atras))
     PostVersion.objects.create(post=post, title=titulo, content=texto, action_user=autor)
     return post

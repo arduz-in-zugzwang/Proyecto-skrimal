@@ -15,6 +15,19 @@ export function getForumPosts(courseName: string, signal: AbortSignal) {
   return authenticatedGet<ForumPost[]>(endpoints.forumPosts + query, signal)
 }
 
+export function getMyForumPosts(signal: AbortSignal) {
+  return authenticatedGet<ForumPost[]>(endpoints.forumPosts + 'mine/', signal)
+}
+
+export function editForumPost(id: number, data: Partial<{ titulo: string; contenido: string; materia: number }>, signal: AbortSignal) {
+  return authenticatedGet<ForumPost>(endpoints.forumPosts + id + '/', signal,
+    { method: 'PATCH', body: JSON.stringify(data) })
+}
+
+export function deleteForumPost(id: number, signal: AbortSignal) {
+  return authenticatedGet<void>(endpoints.forumPosts + id + '/', signal, { method: 'DELETE' })
+}
+
 export function getForumPost(id: string, signal: AbortSignal, mine = false) {
   return authenticatedGet<ForumPostDetail>(endpoints.forumPosts + id + '/' + (mine ? '?mis_comentarios=1' : ''), signal)
 }

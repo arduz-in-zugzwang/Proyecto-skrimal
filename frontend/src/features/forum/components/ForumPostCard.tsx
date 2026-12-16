@@ -4,7 +4,7 @@ import type { ForumPost } from '../../../types/forum'
 import { publishedOn } from '../services/forumApi'
 import { CourseTag } from './CourseTag'
 
-export function ForumPostCard({ post }: { post: ForumPost }) {
+export function ForumPostCard({ post, detailLink = true }: { post: ForumPost; detailLink?: boolean }) {
   const title = post.titulo || 'Publicación sin título'
   return <article className="forum-card" style={{ '--forum-area-color': getAreaColor(post.materia.area) } as React.CSSProperties}>
     <header className="forum-card-header">
@@ -15,7 +15,9 @@ export function ForumPostCard({ post }: { post: ForumPost }) {
     <p className="forum-excerpt">{post.contenido}</p>
     <footer className="forum-card-footer">
       <time dateTime={post.fecha}>{publishedOn(post.fecha)}</time>
-      <Link to={`/foro/${post.id}`} className="forum-open" aria-label={`Abrir la publicación «${title}»`}>→</Link>
+      {detailLink
+        ? <Link to={`/foro/${post.id}`} className="forum-open" aria-label={`Abrir la publicación «${title}»`}>→</Link>
+        : <span className="forum-open" aria-hidden="true">→</span>}
     </footer>
   </article>
 }

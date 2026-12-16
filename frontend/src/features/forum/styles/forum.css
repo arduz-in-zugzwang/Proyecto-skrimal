@@ -94,4 +94,21 @@
 .forum-create-form textarea { resize: vertical; min-height: 10rem; }
 .forum-create-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .7rem; margin-top: .5rem; }
 .forum-create-actions button { margin: 0; padding: .5rem 1.2rem; border: 1px solid #333; border-radius: 2rem; }
+.my-post-card { padding: 0; }
+.my-post-card .forum-card-header { padding-right: 2.75rem; }
+.my-post-card-link { display: block; color: inherit; text-decoration: none; }
+.my-post-card-link > .forum-card { border: 0; box-shadow: none; background: transparent; }
+.my-post-card-link:focus-visible { outline: 3px solid #315c39; outline-offset: 3px; border-radius: .7rem; }
+.my-post-actions { position: absolute; z-index: 2; top: .35rem; right: .5rem; }
+.my-post-actions-toggle { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #171717; font: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.my-post-actions-toggle:hover, .my-post-actions-toggle:focus-visible { background: #e6efcf; }
+.my-post-actions [role="menu"] { position: absolute; top: 2rem; right: 0; min-width: 8rem; padding: .25rem; border: 1px solid #aaa; border-radius: .5rem; background: white; box-shadow: 0 3px 10px #0002; }
+.my-post-actions [role="menu"] button { display: block; width: 100%; margin: 0; padding: .55rem; border: 0; border-radius: .3rem; background: white; color: #171717; font: inherit; font-size: .9rem; font-weight: 650; text-align: left; }
+.my-post-actions [role="menu"] button:hover, .my-post-actions [role="menu"] button:focus-visible { background: #e6efcf; }
+.my-post-dialog-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 1rem; background: #0008; }
+.my-post-dialog { width: min(100%, 28rem); padding: 1.4rem; border-radius: .7rem; background: #fff; color: #171717; box-shadow: 0 8px 30px #0004; }
+.my-post-dialog h2 { margin-top: 0; font-size: 1.2rem; }
+.my-post-dialog .forum-create-actions { justify-content: flex-end; }
+.my-post-dialog button { padding: .5rem 1rem; border: 1px solid #333; border-radius: 2rem; }
+.my-post-dialog button:last-child { background: #222; color: #fff; }
 @media (max-width: 460px) { .forum-toolbar { flex-wrap: wrap; } .forum-search { flex-basis: 100%; } }

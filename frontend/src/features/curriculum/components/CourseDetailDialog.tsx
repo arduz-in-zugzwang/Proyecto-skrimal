@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ApiError, readableError } from '../../../api/client'
 import type { CourseDetail } from '../../../types/curriculum'
@@ -76,7 +77,7 @@ function AttemptGrades({ attempt, readOnly }: { attempt: CourseDetail['intentos'
         : 'Tu puedes sacarte esos 100. Fuerza leona.'}</p>
       <p className="simulation-legend">Azul = simulación</p>
     </div>}
-    <p className="quick-grade-note">Esto es una consulta rápida; no se guarda y se descarta al cerrar. Para guardar este escenario realiza una <span>simulación</span>.</p>
+    <p className="quick-grade-note">Esto es una consulta rápida; no se guarda y se descarta al cerrar. Para guardar este escenario realiza una <Link className="quick-grade-simulations-link" to="/mi-carrera/simulaciones">simulación</Link>.</p>
     </div>}
   </>
 }

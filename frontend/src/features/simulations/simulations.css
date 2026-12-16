@@ -106,6 +106,11 @@ main.workspace:has(> .simulations-page) {
 
 .simulation-editor-header input { background: white; }
 .simulation-actions button { margin: 0 .4rem 0 0; }
+.simulation-editor-header .simulation-actions > button.secondary,
+.simulation-editor > button.secondary {
+  background: #c4d3d9;
+  color: #2f4149;
+}
 
 .simulation-curriculum.curriculum-page { padding: 0; }
 
@@ -265,6 +270,12 @@ main.workspace:has(> .simulations-page) {
 
 .simulation-semester-actions button,
 .simulation-history-actions button { margin: 0; border-radius: .3rem; }
+.simulation-semester-actions button:disabled,
+.simulation-history-actions button:disabled {
+  background: #bdc9cf;
+  color: #39474e;
+  opacity: 1;
+}
 .simulation-semester-actions button { min-width: 2.75rem; min-height: 2.75rem; padding: .25rem .5rem; font-size: 1.15rem; }
 
 .simulation-reset-dialog {

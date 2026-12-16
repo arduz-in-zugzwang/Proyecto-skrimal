@@ -22,7 +22,7 @@ class ActiveCurriculumView(APIView):
             raise PermissionDenied('No hay un código académico activo para esta sesión.')
 
         data = (get_personal_curriculum(student_code) if request.query_params.get('personal') == '1'
-                else get_curriculum_data(student_code.curriculum))
+                else get_curriculum_data(student_code.curriculum, student_code=student_code))
         response = Response(data)
         response['Cache-Control'] = 'no-store'
         return response

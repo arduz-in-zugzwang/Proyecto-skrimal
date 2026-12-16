@@ -69,6 +69,7 @@ class CourseDetailTests(TestCase):
     def test_card_id_opens_catalog_detail_without_history(self):
         board = self.api.get('/api/v1/curriculum/active/').json()
         card = next(card for card in board['semestres'][0]['materias'] if card['codigo'] == 'DEM102')
+        self.assertIsNone(card['estado_resumen'])
         response = self.api.get(f"/api/v1/curriculum/active/courses/{card['id']}/")
         self.assertEqual(response.status_code, 200)
         self.assertIn('no-store', response['Cache-Control'])
@@ -162,6 +163,24 @@ class CourseDetailTests(TestCase):
         new_data = self.detail(self.foreign).json()
         self.assertEqual((new_data['semestre_original'], new_data['creditos']), (4, 0))
         self.assertEqual([row['id'] for row in new_data['intentos']], [other.pk])
+
+    def test_curriculum_cards_expose_latest_status_for_approved_only_marking(self):
+        earlier = self.enroll(self.early, 1, EnrollmentStatus.PASSED)
+        latest = self.enroll(self.late, 2, EnrollmentStatus.FAILED)
+
+        def course_status(path):
+            board = self.api.get(path).json()
+            card = next(card for semester in board['semestres'] for card in semester['materias']
+                        if card['id'] == self.node.pk)
+            return card['estado_resumen']
+
+        self.assertEqual(course_status('/api/v1/curriculum/active/')['valor'], 'reprobado')
+        self.assertEqual(course_status('/api/v1/curriculum/active/?personal=1')['valor'], 'reprobado')
+        latest.status = EnrollmentStatus.PASSED
+        latest.save(update_fields=['status'])
+        status = course_status('/api/v1/curriculum/active/')['valor']
+        self.assertEqual(status, 'aprobado')
+        self.assertNotEqual(earlier.pk, latest.pk)
 
     def test_requires_live_session_and_eligible_context(self):
         path = f'/api/v1/curriculum/active/courses/{self.node.pk}/'

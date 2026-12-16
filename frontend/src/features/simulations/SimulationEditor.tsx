@@ -45,7 +45,7 @@ export function SimulationEditor({
   })
   const trajectory = initialTrajectory ?? trajectoryQuery.data
   const trajectoryPositions = useMemo(() => new Map(trajectory?.semestres.flatMap(semester =>
-    semester.materias.map(course => [course.id, semester] as const),
+    semester.materias.map(course => [course.id, { semester, status: course.estado_resumen }] as const),
   )), [trajectory])
 
   function toggleTrajectory() {
@@ -95,11 +95,13 @@ export function SimulationEditor({
     numero: semester,
     etiqueta: draft.curriculum?.labels?.[String(semester)],
     materias: draft.courses.filter(course => course.semester === semester).map(course => {
-      const origin = trajectoryPositions.get(course.id)
+      const trajectoryData = trajectoryPositions.get(course.id)
+      const origin = trajectoryData?.semester
       return {
         id: course.id,
         nombre: course.name,
         codigo: course.code,
+        estado_resumen: trajectoryData?.status,
         area: { nombre: course.area },
         movedFrom: origin && origin.numero !== semester
           ? origin.etiqueta ?? `Semestre ${origin.numero}`

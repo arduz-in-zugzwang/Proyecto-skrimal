@@ -2,7 +2,7 @@
 .masthead-brand { color: #fff; text-decoration: none; font-size: 1.45rem; font-weight: 900; letter-spacing: .08em; }
 .masthead-navigation { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.8rem); margin-left: auto; }
 .masthead-link { color: #fff; text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; }
-.masthead-link.is-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .45rem; }
+.masthead-link.is-active { text-decoration: none; }
 .masthead-placeholder { opacity: .65; cursor: default; }
 .masthead-notifications, .masthead-profile { margin: 0; padding: .3rem .5rem; border: 0; background: transparent; color: #fff; font-size: 1.35rem; }
 .masthead-notifications:disabled { opacity: .75; cursor: not-allowed; }

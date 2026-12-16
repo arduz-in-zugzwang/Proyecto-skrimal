@@ -228,6 +228,11 @@ main.workspace:has(> .simulations-page) {
   -webkit-user-drag: element !important;
   cursor: grab;
 }
+@media (hover: hover) and (pointer: fine) {
+  .simulation-curriculum.curriculum-page .curriculum-board-viewport .course-card:hover {
+    box-shadow: 0 5px 12px color-mix(in srgb, var(--course-area-color, #d5d5d5) 70%, transparent);
+  }
+}
 .simulation-curriculum.curriculum-page .semester-column.is-drop-target {
   border-radius: .3rem;
   outline: 2px dashed #35657d;

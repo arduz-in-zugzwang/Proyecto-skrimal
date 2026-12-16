@@ -12,6 +12,20 @@ class CreatePostSerializer(serializers.Serializer):
     contenido = serializers.CharField(min_length=10, max_length=40000, allow_blank=False, trim_whitespace=True)
 
 
+class EditPostSerializer(CreatePostSerializer):
+    def validate(self, attrs):
+        if self.initial_data.keys() - self.fields.keys():
+            raise serializers.ValidationError('Solo se pueden editar titulo, contenido y materia.')
+        if not attrs:
+            raise serializers.ValidationError('Envía al menos un campo editable.')
+        for name in ('titulo', 'contenido'):
+            if name in attrs and not isinstance(self.initial_data[name], str):
+                raise serializers.ValidationError({name: 'Debe ser texto.'})
+        if 'materia' in attrs and type(self.initial_data['materia']) is not int:
+            raise serializers.ValidationError({'materia': 'Debe ser un ID entero.'})
+        return attrs
+
+
 class CourseSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     nombre = serializers.CharField(source='name')

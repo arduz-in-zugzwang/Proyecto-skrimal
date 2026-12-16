@@ -1,4 +1,4 @@
-.main-masthead { gap: 1.5rem; min-height: 3.8rem; }
+.main-masthead { position: relative; z-index: 1000; gap: 1.5rem; min-height: 3.8rem; }
 .masthead-brand { color: #fff; text-decoration: none; font-size: 1.45rem; font-weight: 900; letter-spacing: .08em; }
 .masthead-navigation { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.8rem); margin-left: auto; }
 .masthead-link { color: #fff; text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .98rem; }
@@ -9,6 +9,25 @@
 .masthead-notifications { text-decoration: none; border-radius: .4rem; }
 .masthead-notifications.is-active { box-shadow: inset 0 -2px 0 #fff; }
 .masthead-profile { min-width: 2.4rem; min-height: 2.4rem; border-radius: 50%; background: #f3f0e8; color: #222; }
+.profile-actions { position: relative; display: flex; align-items: center; }
+.profile-menu {
+  position: absolute;
+  z-index: 1001;
+  top: calc(100% + .5rem);
+  right: 0;
+  display: grid;
+  gap: .75rem;
+  min-width: 14rem;
+  padding: 1rem;
+  border: 1px solid #d6d3ca;
+  border-radius: .65rem;
+  background: #f7f5ef;
+  color: #222;
+  box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / 22%);
+}
+.profile-menu-name { margin: 0; padding-bottom: .65rem; border-bottom: 1px solid #d6d3ca; font-weight: 800; }
+.profile-menu a { color: inherit; }
+.profile-menu button { justify-self: start; margin: 0; }
 
 @media (max-width: 700px) {
   .main-masthead { flex-wrap: wrap; gap: .65rem; }

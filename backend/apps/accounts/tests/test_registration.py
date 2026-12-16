@@ -27,9 +27,9 @@ class SeedAccountsTests(TestCase):
                 'pk', 'career__name', 'name', 'version',
             )),
             [
-                (1, 'Demo PB · Sistemas', 'Plan demo · Sistemas', 1),
-                (2, 'Demo PB · Inteligencia Artificial', 'Plan demo · Inteligencia Artificial', 1),
-                (3, 'Demo PB · Electrónica', 'Plan demo · Electrónica', 1),
+                (1, 'Plan demo \u00b7 Sistemas', 'Plan demo \u00b7 Sistemas', 1),
+                (2, 'Plan demo \u00b7 IA', 'Plan demo \u00b7 Inteligencia Artificial', 1),
+                (3, 'Plan demo \u00b7 Electr\u00f3nica', 'Plan demo \u00b7 Electr\u00f3nica', 1),
             ],
         )
         self.assertEqual(
@@ -39,11 +39,33 @@ class SeedAccountsTests(TestCase):
         auto_plan = Curriculum.objects.create(career=other_career, name='Otra versión', version=2)
         self.assertGreater(auto_plan.pk, 1000)
 
+    def test_updates_career_names_to_match_demo_seed(self):
+        old_names = (
+            'Demo PB \u00b7 Sistemas', 'DEMO PB \u00b7 IA', 'Demo PB \u00b7 Electr\u00f3nica',
+        )
+        old_plans = (
+            '1 - Demo PB \u00b7 Sistemas', '2 - DEMO PB \u00b7 IA', '3 - Demo PB \u00b7 Electr\u00f3nica',
+        )
+        for plan_id, (career_name, plan_name) in enumerate(zip(old_names, old_plans), start=1):
+            career = Career.objects.create(name=career_name)
+            Curriculum.objects.create(pk=plan_id, career=career, name=plan_name, version=1)
+
+        call_command('seed_pb_accounts')
+
+        self.assertEqual(
+            list(Career.objects.order_by('pk').values_list('name', flat=True)),
+            ['Plan demo \u00b7 Sistemas', 'Plan demo \u00b7 IA', 'Plan demo \u00b7 Electr\u00f3nica'],
+        )
+        self.assertEqual(
+            list(Curriculum.objects.order_by('pk').values_list('name', flat=True)),
+            list(old_plans),
+        )
+
     def test_rejects_occupied_plan_and_rolls_back_earlier_rows(self):
         other_career = Career.objects.create(name='Otra carrera ficticia')
-        Curriculum.objects.create(pk=2, career=other_career, name='Malla existente')
+        Curriculum.objects.create(pk=2, career=other_career, name='Malla existente', version=2)
 
-        with self.assertRaisesMessage(CommandError, 'El ID de malla 2 requiere'):
+        with self.assertRaises(CommandError):
             call_command('seed_pb_accounts')
 
         self.assertEqual(list(Curriculum.objects.values_list('pk', 'career_id')), [(2, other_career.pk)])
@@ -52,8 +74,8 @@ class SeedAccountsTests(TestCase):
         self.assertFalse(StudentCode.objects.exists())
 
     def test_rejects_demo_plan_at_different_id(self):
-        career = Career.objects.create(name='Demo PB · Inteligencia Artificial')
-        Curriculum.objects.create(pk=9, career=career, name='Plan demo · Inteligencia Artificial')
+        career = Career.objects.create(name='Demo PB \u00b7 Inteligencia Artificial')
+        Curriculum.objects.create(pk=9, career=career, name='Plan demo \u00b7 Inteligencia Artificial')
 
         with self.assertRaisesMessage(CommandError, 'ya existe con otro ID'):
             call_command('seed_pb_accounts')

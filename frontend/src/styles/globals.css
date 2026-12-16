@@ -91,6 +91,23 @@ html, body { min-height: 100%; background: #000; }
   z-index: -1;
   inset: 0;
   display: block;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
+  color: #fff;
+  font: 10px/1 monospace;
+  pointer-events: none;
+}
+.skrimal-global-background + canvas {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  display: block;
+  width: 100vw !important;
+  height: 100vh !important;
   opacity: .22;
   pointer-events: none;
 }

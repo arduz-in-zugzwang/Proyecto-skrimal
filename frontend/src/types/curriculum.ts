@@ -13,6 +13,11 @@ export interface CurriculumCourse {
   nombre: string
   creditos: number
   area: CurriculumArea
+  estado_resumen?: {
+    valor: 'cursado' | 'aprobado' | 'reprobado' | 'retirado' | 'convalidado' | 'suficiencia'
+    origen: 'ultimo_intento_cronologico'
+    inscripcion_id: number
+  } | null
   ubicacion?: 'real' | 'recomendada' | 'propuesta'
   periodos_cursados?: string[]
 }

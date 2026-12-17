@@ -308,6 +308,8 @@
 
 
 .curriculum-page .course-card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
@@ -328,8 +330,24 @@
   transition: box-shadow .15s ease, outline-color .15s ease, transform .15s ease;
 }
 
+.curriculum-page .course-card.is-approved::after {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: -18%;
+  width: 136%;
+  height: .5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--course-area-color, #d5d5d5) 76%, #000);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+  content: '';
+  opacity: .72;
+  pointer-events: none;
+  transform: rotate(-24deg);
+}
+
 .curriculum-page .course-card:hover {
-  box-shadow: 0 3px 8px rgba(0,0,0,.13);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--course-area-color, #d5d5d5) 70%, transparent);
 }
 
 .curriculum-page .course-card[aria-pressed="true"] {
@@ -535,7 +553,7 @@ html:has(.course-detail[open]) { overflow: hidden; }
 .quick-grade-result p { margin: .4rem 0; }
 .quick-grade-result ul { padding-left: 1.2rem; }
 .quick-grade-note { margin-top: .8rem; font-size: .8rem; font-style: italic; }
-.quick-grade-note span { text-decoration: underline; }
+.quick-grade-note .quick-grade-simulations-link { color: inherit; text-decoration: underline; }
 .simulated-grade, .simulated-mark, .simulation-legend { color: #0754a3; }
 .simulated-grade small { display: block; font-size: .7rem; }
 .simulated-mark { margin: .7rem 0; padding: .5rem .7rem; background: #eef6ff; border-radius: .4rem; }

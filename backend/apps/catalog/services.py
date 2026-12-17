@@ -1,4 +1,5 @@
 from django.db.models import Prefetch
+from apps.academics.models import CourseEnrollment
 
 from .models import CurriculumCourse, CurriculumSemester, Prerequisite
 
@@ -11,7 +12,25 @@ def get_semesters(curriculum):
     )
 
 
-def course_data(relation):
+def latest_course_statuses(curriculum, student_code):
+    """Returns the latest registered state for each course in this student's curriculum."""
+    rows = CourseEnrollment.objects.filter(
+        student_code=student_code,
+        curriculum_course__semester__curriculum=curriculum,
+    ).order_by(
+        'curriculum_course_id', '-academic_period__start_date', '-academic_period__end_date', '-pk',
+    ).values_list('curriculum_course_id', 'status', 'pk')
+    statuses = {}
+    for course_id, status, enrollment_id in rows:
+        statuses.setdefault(course_id, {
+            'valor': status,
+            'origen': 'ultimo_intento_cronologico',
+            'inscripcion_id': enrollment_id,
+        })
+    return statuses
+
+
+def course_data(relation, status_summary=None):
     """Convierte una relación materia-malla en los datos de una tarjeta."""
     course = relation.course
     area = course.academic_area
@@ -22,6 +41,7 @@ def course_data(relation):
         'nombre': course.name,
         'creditos': course.credits,
         'area': {'id': area.pk, 'nombre': area.name},
+        'estado_resumen': status_summary,
     }
 
 
@@ -41,13 +61,18 @@ def get_prerequisites(curriculum):
     ]
 
 
-def get_curriculum_data(curriculum):
+def get_curriculum_data(curriculum, student_code=None, status_by_course=None):
     """Construye la respuesta completa para el visualizador de mallas."""
+    if status_by_course is None:
+        status_by_course = latest_course_statuses(curriculum, student_code) if student_code else {}
     semesters = [
         {
             'id': semester.pk,
             'numero': semester.number,
-            'materias': [course_data(relation) for relation in semester.curriculum_courses.all()],
+            'materias': [
+                course_data(relation, status_by_course.get(relation.pk))
+                for relation in semester.curriculum_courses.all()
+            ],
         }
         for semester in get_semesters(curriculum)
     ]

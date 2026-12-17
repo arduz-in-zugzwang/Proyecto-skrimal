@@ -3,6 +3,7 @@ import type { CurriculumCourse } from '../../../types/curriculum'
 import { getAreaColor } from '../utils/areaColors'
 
 export type BoardCourse = Pick<CurriculumCourse, 'id' | 'nombre' | 'codigo'> & {
+  estado_resumen?: CurriculumCourse['estado_resumen']
   ubicacion?: CurriculumCourse['ubicacion']
   periodos_cursados?: string[]
   movedFrom?: string
@@ -20,10 +21,11 @@ interface CourseCardProps {
 
 export function CourseCard({ course, selected, onSelect, registerElement, onDragStart, onDragEnd }: CourseCardProps) {
   const setRef: RefCallback<HTMLButtonElement> = element => registerElement(course.id, element)
+  const approved = course.estado_resumen?.valor === 'aprobado'
   return <button
     ref={setRef}
     type="button"
-    className={course.movedFrom ? 'course-card course-card-moved' : 'course-card'}
+    className={`course-card${course.movedFrom ? ' course-card-moved' : ''}${approved ? ' is-approved' : ''}`}
     style={{ '--course-area-color': getAreaColor(course.area.nombre) } as CSSProperties}
     data-course-card={course.id}
     data-area-id={course.area.id}

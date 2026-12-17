@@ -112,9 +112,20 @@ def distribute_curriculum(original, history):
 def get_personal_curriculum(code):
     enrollments = CourseEnrollment.objects.filter(
         student_code=code, curriculum_course__semester__curriculum_id=code.curriculum_id,
-    ).select_related('academic_period')
+    ).select_related('academic_period').order_by(
+        'curriculum_course_id', '-academic_period__start_date', '-academic_period__end_date', '-pk',
+    )
+    rows = list(enrollments)
+    status_by_course = {}
+    for row in rows:
+        status_by_course.setdefault(row.curriculum_course_id, {
+            'valor': row.status,
+            'origen': 'ultimo_intento_cronologico',
+            'inscripcion_id': row.pk,
+        })
     history = [{'id': row.pk, 'course': row.curriculum_course_id, 'period': row.academic_period.name,
                 'position': float(period_position(row.academic_period.name, row.academic_period.start_date)),
                 'start': row.academic_period.start_date}
-               for row in enrollments]
-    return distribute_curriculum(get_curriculum_data(code.curriculum), history)
+               for row in rows]
+    curriculum = get_curriculum_data(code.curriculum, status_by_course=status_by_course)
+    return distribute_curriculum(curriculum, history)

@@ -25,3 +25,108 @@ main.workspace { max-width: 64rem; margin: auto; padding: 2rem 1rem; }
 .profile-menu { margin-left: auto; width: max-content; padding: .75rem 1rem; background: #f8f7f2; border: 1px solid #b4b1a9; }
 .profile-menu a, .profile-menu button { display: block; }
 .career-card[aria-pressed="true"] { outline: 2px solid #655023; }
+
+/* Motion shared across existing controls and surfaces. Keep layout and colors intact. */
+button, .action, a, summary, select, input, textarea {
+  transition: transform 150ms ease, box-shadow 180ms ease, border-color 180ms ease,
+    background-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+button:not(:disabled), .action, a[href], summary, select:not(:disabled) { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover, .action:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 14%);
+  }
+  a[href]:hover { text-underline-offset: .22em; }
+  .career-card:hover, .notification-card:hover, .forum-card:hover,
+  .home-tiles button:hover, .course-card:hover, .my-post-card-link:hover,
+  .simulation-tile:hover:not(:disabled) { transform: translateY(-2px); }
+}
+button:not(:disabled):active, .action:active, a[href]:active { transform: translateY(1px) scale(.985); transition-duration: 70ms; }
+input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; }
+input:not([type=checkbox],[type=radio]):focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: #486794; box-shadow: 0 0 0 3px rgb(72 103 148 / 18%);
+}
+button:focus-visible, .action:focus-visible, a[href]:focus-visible, summary:focus-visible,
+select:focus-visible, input:focus-visible, textarea:focus-visible {
+  scroll-margin-block: .5rem;
+}
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #862315; }
+input:disabled, select:disabled, textarea:disabled { opacity: .58; }
+
+.masthead-link { position: relative; transition: color 180ms ease, opacity 180ms ease; }
+.masthead-link::after {
+  position: absolute; right: 0; bottom: -.35rem; left: 0; height: 2px; content: "";
+  background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 180ms ease;
+}
+.masthead-link:hover::after, .masthead-link.is-active::after { transform: scaleX(1); }
+.profile-menu, .simulation-context-menu, .my-post-actions [role="menu"] {
+  animation: skrimal-pop-in 160ms ease-out both; transform-origin: top right;
+}
+dialog { opacity: 0; transform: translateY(6px) scale(.99); transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+dialog[open] { opacity: 1; transform: translateY(0) scale(1); }
+dialog::backdrop { opacity: 0; transition: opacity 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(6px) scale(.99); }
+  dialog[open]::backdrop { opacity: 0; }
+}
+.my-post-dialog-backdrop { animation: skrimal-dialog-in 180ms ease-out both; }
+details[open] > :not(summary) { animation: skrimal-content-in 160ms ease-out both; }
+[role="alert"], [role="status"] { animation: skrimal-content-in 180ms ease-out both; }
+/* Subtle entrance for content mounted after a request or a route change. */
+.workspace > :first-child { animation: skrimal-content-in 180ms ease-out both; }
+@keyframes skrimal-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes skrimal-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes skrimal-content-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Global animated background: fixed behind the app and transparent to input. */
+html, body { min-height: 100%; background: #000; }
+#root { position: relative; z-index: 1; isolation: isolate; min-height: 100vh; background: transparent; }
+.skrimal-global-background {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  visibility: hidden;
+  color: #fff;
+  font: 10px/1 monospace;
+  pointer-events: none;
+}
+.skrimal-global-background + canvas {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  display: block;
+  width: 100vw !important;
+  height: 100vh !important;
+  opacity: .22;
+  pointer-events: none;
+}
+
+.skrimal-decorative-cursor {
+  position: fixed;
+  z-index: 2147483647;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.skrimal-decorative-cursor svg { display: block; width: 100%; height: 100%; fill: #F5F2A8; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .skrimal-decorative-cursor { display: block; }
+}
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .skrimal-decorative-cursor { display: none; }
+}
